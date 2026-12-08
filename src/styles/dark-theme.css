@@ -1,0 +1,266 @@
+/* ============================================================
+   强制深色模式 —— 用户 2026-12-08 明令「给我强制深色模式」
+   实现方式：Bootstrap 5.3 官方 data-bs-theme="dark"（index.html 已设）
+             + 本项目自有变量的深色覆盖。不新造机制。
+   ============================================================ */
+
+:root,
+[data-bs-theme="dark"] {
+  /* 本项目自有主题色：深色下用更沉稳的蓝，保持可读对比 */
+  --theme-primary: #1e6fa8;
+  --theme-secondary: #17557f;
+
+  /* 覆盖 Bootstrap 5.3 深色变量，保证全站统一 */
+  --bs-body-bg: #12151a;
+  --bs-body-color: #e6e8ec;
+  --bs-secondary-bg: #1a1e25;
+  --bs-tertiary-bg: #22272f;
+  --bs-border-color: #333a46;
+  --bs-emphasis-color: #ffffff;
+  --bs-secondary-color: #9aa3b2;
+}
+
+html,
+body {
+  background-color: var(--bs-body-bg);
+  color: var(--bs-body-color);
+  color-scheme: dark;
+}
+
+/* 顶栏与页脚：深色下用比页面稍亮的底，形成层次 */
+header {
+  background-color: #1a1e25;
+  border-bottom: 1px solid var(--bs-border-color);
+}
+
+header h1 {
+  color: #ffffff;
+}
+
+footer {
+  background-color: #1a1e25;
+  border-top: 1px solid var(--bs-border-color);
+  color: var(--bs-secondary-color);
+}
+
+/* 卡片、面板类容器 */
+.card,
+.modal-content,
+.dropdown-menu,
+.offcanvas {
+  background-color: var(--bs-secondary-bg);
+  border-color: var(--bs-border-color);
+  color: var(--bs-body-color);
+}
+
+/* 表单控件 */
+.form-control,
+.form-select {
+  background-color: var(--bs-tertiary-bg);
+  border-color: var(--bs-border-color);
+  color: var(--bs-body-color);
+}
+
+.form-control:focus,
+.form-select:focus {
+  background-color: var(--bs-tertiary-bg);
+  color: var(--bs-body-color);
+  border-color: var(--theme-primary);
+  box-shadow: 0 0 0 0.2rem rgba(30, 111, 168, 0.35);
+}
+
+/* 表格 */
+.table {
+  --bs-table-bg: transparent;
+  --bs-table-color: var(--bs-body-color);
+  --bs-table-border-color: var(--bs-border-color);
+}
+
+/* 输入占位符 */
+::placeholder {
+  color: #6b7484;
+}
+
+/* 原生滚动条也转深色，避免亮色突兀 */
+* {
+  scrollbar-color: #3a4250 #1a1e25;
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-track {
+  background: #1a1e25;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: #3a4250;
+  border-radius: 5px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: #4a5364;
+}
+
+/* ============================================================
+   覆盖项目内硬编码的浅色底（源码里写死的 #ffffff / #f8f9fa）
+   这些规则必须放在文件末尾，靠后者优先覆盖原规则。
+   ============================================================ */
+
+.workspace-section {
+  background: #1a1e25 !important;
+  color: var(--bs-body-color);
+  border-color: var(--bs-border-color);
+}
+
+.workspace-section * {
+  color: inherit;
+}
+
+/* 页标题带与顶部工具条 */
+.workspace-header,
+.page-strip,
+.page-tab,
+.page-panel,
+.folder-modal,
+.folder-modal-content,
+.folder-modal-header {
+  background: #1a1e25 !important;
+  color: var(--bs-body-color) !important;
+  border-color: var(--bs-border-color) !important;
+}
+
+/* 边缘增删按钮（源码写死 #ffffff 底 + #0f172a 字） */
+.edge-btn {
+  background: #262c36 !important;
+  border-color: #3f4856 !important;
+  color: #d7dce5 !important;
+}
+
+.edge-btn:hover {
+  background: #303845 !important;
+  border-color: var(--theme-primary) !important;
+}
+
+.edge-btn:disabled {
+  background: #1c2129 !important;
+  color: #5a6272 !important;
+  border-color: #2d333d !important;
+}
+
+/* 页标签：选中态用主题色，未选中用深底 */
+.page-tab,
+.strip-tab {
+  background: #22272f !important;
+  color: #c3cad6 !important;
+  border-color: var(--bs-border-color) !important;
+}
+
+.page-tab.active,
+.strip-tab.active,
+.page-tab[aria-selected="true"] {
+  background: var(--theme-primary) !important;
+  color: #ffffff !important;
+}
+
+/* 桌面画布本身保持深色 */
+.desktop-canvas,
+.page-canvas,
+.cell-grid {
+  background: #0e1116 !important;
+}
+
+/* 表格与提示条 */
+.alert {
+  background-color: var(--bs-tertiary-bg);
+  border-color: var(--bs-border-color);
+  color: var(--bs-body-color);
+}
+
+.badge {
+  color: #ffffff;
+}
+
+/* 帮助/保存弹窗 */
+.modal-body,
+.modal-header,
+.modal-footer {
+  background: var(--bs-secondary-bg) !important;
+  color: var(--bs-body-color) !important;
+  border-color: var(--bs-border-color) !important;
+}
+
+/* 任何遗留的白底块兜底：只对有白底又没被上面命中的通用卡生效 */
+.bg-white,
+.bg-light {
+  background-color: var(--bs-secondary-bg) !important;
+  color: var(--bs-body-color) !important;
+}
+
+.text-dark {
+  color: var(--bs-body-color) !important;
+}
+
+/* ============================================================
+   以下为实测扫描出的浅色残留（用 getComputedStyle 亮度 > 200 扫出），
+   逐条精确覆盖，不靠推测。
+   ============================================================ */
+
+/* 1) rgb(248,250,252) —— 帮助按钮 */
+.help-icon-btn {
+  background: #262c36 !important;
+  color: #d7dce5 !important;
+  border-color: #3f4856 !important;
+}
+
+/* 2) rgb(248,250,252) —— 导出标签栏 */
+.export-tabs-header {
+  background: #1a1e25 !important;
+  border-color: var(--bs-border-color) !important;
+}
+
+/* 3) rgb(248,250,252) —— 文件夹设置行 */
+.folder-settings-row {
+  background: #1a1e25 !important;
+  color: var(--bs-body-color) !important;
+}
+
+/* 4) rgb(224,242,254) —— 工作区角色徽章 */
+.workspace-role-pill.pill-primary {
+  background: #1e3a52 !important;
+  color: #9fd0f0 !important;
+  border: 1px solid #2a5578 !important;
+}
+
+/* 5) rgb(254,226,226) —— Nova 格式徽章 */
+.format-badge.format-nova {
+  background: #4a2226 !important;
+  color: #f0a8ae !important;
+  border: 1px solid #6b3038 !important;
+}
+
+/* 6) rgb(241,245,249) —— 备份日期 */
+.workspace-backup-date {
+  background: #262c36 !important;
+  color: #a8b2c1 !important;
+}
+
+/* 7) rgb(241,245,249) —— 网格边缘横条 */
+.grid-edge-bar.grid-edge-horizontal {
+  background: #1e232b !important;
+  border-color: #333a46 !important;
+}
+
+/* 8) rgb(241,245,249) —— 网格边缘竖条 */
+.grid-edge-bar.grid-edge-vertical {
+  background: #1e232b !important;
+  border-color: #333a46 !important;
+}
+
+/* 9) rgb(241,245,249) —— Dock 边缘控制条 */
+.dock-edge-controls {
+  background: #1e232b !important;
+  border-color: #333a46 !important;
+}
