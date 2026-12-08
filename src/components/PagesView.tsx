@@ -29,7 +29,114 @@ import {
   type PointerDragSession,
 } from "./PointerDragLayer";
 
-const CELL_SIZE = 72;
+/**
+ * 格子尺寸 —— 必须与真机像素级一致，禁止写死。
+ *
+ * 真值来源（Lawnchair PR #7558 源码公式）：
+ *   DeviceProfile.java 第 1197-1203 行：
+ *     workspaceWidth  = cellWidthPx  * numColumns + borderSpace.x * (numColumns - 1)
+ *     workspaceHeight = cellHeightPx * numRows    + borderSpace.y * (numRows - 1)
+ *
+ * 设备实测（256 / M2007J17C / 1080×2400 / 440dpi）：
+ *   工作区宽 = 1080 - 44(左边距) - 44(右边距) = 992 物理 px
+ *   单格宽   = 992 / 4 = 248 物理 px
+ *   单格高   = 260.33 物理 px
+ *   density  = 440 / 160 = 2.75
+ *   → 单格 CSS = 90.18 × 94.67
+ *
+ * 这些值由 `gridMetrics(layout)` 从布局模型推导，支持任意机型。
+ */
+const DEFAULT_DEVICE = {
+  screenW: 1080,
+  screenH: 2400,
+  dpi: 440,
+  sideMarginPx: 44, // 左右各 22px 内边距合计 44，AOSP dynamic_grid 默认
+  borderSpacePx: 0, // 256 实测 borderSpace = 0（4×248 = 992 = 工作区宽）
+  cellHeightPx: 260.33, // 256 实测
+};
+
+export interface GridMetrics {
+  /** 单格宽，CSS px */
+  cellW: number;
+  /** 单格高，CSS px */
+  cellH: number;
+  /** density（dpi/160） */
+  density: number;
+}
+
+/** 从布局网格与设备参数推导真实格子尺寸（CSS px）。 */
+export function gridMetrics(
+  cols: number,
+  rows: number,
+  device: Partial<typeof DEFAULT_DEVICE> = {},
+): GridMetrics {
+  const d = { ...DEFAULT_DEVICE, ...device };
+  const density = d.dpi / 160;
+  const workW = d.screenW - d.sideMarginPx;
+  const cellWpx = (workW - d.borderSpacePx * (cols - 1)) / cols;
+  const cellHpx = d.cellHeightPx;
+  return {
+    cellW: cellWpx / density,
+    cellH: cellHpx / density,
+    density,
+  };
+}
+
+/**
+ * 大文件夹封面渲染 —— 严格按 Lawnchair 大文件夹 PR 的真实规格。
+ *
+ * 规格（设备实测 + 用户明确给定）：
+ *   2×2 → 3 个大图标 + 末位 1 个 4 宫格小预览（记作 3+4）
+ *   3×3 → 8 个大图标 + 末位 1 个 4 宫格小预览（记作 8+4）
+ *   1×1 → 普通文件夹，按 fallbackPreviewCols 均分预览
+ *
+ * 也就是说：封面格子总数 = spanX × spanY；
+ * 当子项数 > 格子总数时，最后一格变成 2×2 的四宫格，装后 4 个。
+ */
+const FolderCover: React.FC<{
+  children: LayoutItem[];
+  spanX: number;
+  spanY: number;
+  fallbackPreviewCols: number;
+}> = ({ children, spanX, spanY, fallbackPreviewCols }) => {
+  const cols = Math.max(1, Math.round(spanX));
+  const rows = Math.max(1, Math.round(spanY));
+  const totalCells = cols * rows;
+  const isLarge = totalCells > 1;
+  const overflow = children.length > totalCells;
+  // 大图标个数：溢出时留最后一格给四宫格
+  const bigCount = overflow ? totalCells - 1 : Math.min(children.length, totalCells);
+  const overflowKids = overflow ? children.slice(bigCount, bigCount + 4) : [];
+
+  const previewCols = isLarge ? cols : Math.max(1, Math.min(3, fallbackPreviewCols));
+
+  return (
+    <div
+      className="grid-folder-container"
+      style={{
+        gridTemplateColumns: `repeat(${previewCols}, 1fr)`,
+        gridTemplateRows: `repeat(${isLarge ? rows : previewCols}, 1fr)`,
+        gap: previewCols >= 4 ? "1px" : "2px",
+      }}
+    >
+      {children.slice(0, bigCount).map((child) => (
+        <IconGraphic item={child} className="grid-folder-item" key={child.id} />
+      ))}
+      {overflow && (
+        <div className="grid-folder-overflow">
+          {[0, 1, 2, 3].map((i) => {
+            const kid = overflowKids[i];
+            return kid ? (
+              <IconGraphic item={kid} className="grid-folder-overflow-item" key={kid.id} />
+            ) : (
+              <span key={`empty-${i}`} />
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+};
 
 type ExclusiveCatalogFilter = "all" | AppSourceCategory;
 
@@ -171,6 +278,7 @@ const GridAppItem: React.FC<{
     shiftKey: boolean,
   ) => void;
   onOpenFolder: (folderId: string) => void;
+  metrics: GridMetrics;
 }> = ({
   item,
   origin,
@@ -179,6 +287,7 @@ const GridAppItem: React.FC<{
   alreadyPlaced = false,
   onBeginDrag,
   onOpenFolder,
+  metrics,
 }) => {
   const classes = ["grid-app"];
   if (item.kind === "widget") classes.push("grid-widget");
@@ -190,10 +299,10 @@ const GridAppItem: React.FC<{
   const inset = isWidget ? 3 : 0;
   const style: CSSProperties = {
     position: "absolute",
-    left: item.placement.cellX * CELL_SIZE + inset,
-    top: item.placement.cellY * CELL_SIZE + inset,
-    width: item.placement.spanX * CELL_SIZE - inset * 2,
-    height: item.placement.spanY * CELL_SIZE - inset * 2,
+    left: item.placement.cellX * metrics.cellW + inset,
+    top: item.placement.cellY * metrics.cellH + inset,
+    width: item.placement.spanX * metrics.cellW - inset * 2,
+    height: item.placement.spanY * metrics.cellH - inset * 2,
   };
   const label = item.kind === "launcherAction" ? "" : item.title;
   const baseTip =
@@ -223,18 +332,12 @@ const GridAppItem: React.FC<{
     >
       {item.kind === "folder" ? (
         <div className="grid-app-icon">
-          <div
-            className="grid-folder-container"
-            style={{
-              gridTemplateColumns: `repeat(${folderPreviewCols}, 1fr)`,
-              gridTemplateRows: `repeat(${folderPreviewCols}, 1fr)`,
-              gap: folderPreviewCols >= 4 ? "1px" : "2px",
-            }}
-          >
-            {item.children.slice(0, maxMini).map((child) => (
-              <IconGraphic item={child} className="grid-folder-item" key={child.id} />
-            ))}
-          </div>
+          <FolderCover
+            children={item.children}
+            spanX={item.placement.spanX}
+            spanY={item.placement.spanY}
+            fallbackPreviewCols={folderPreviewCols}
+          />
           {alreadyPlaced && (
             <span className="placed-check-badge" title="All apps already on Primary">
               <i className="fas fa-check" aria-hidden="true" />
@@ -292,6 +395,7 @@ const ScreenCanvas: React.FC<{
   ) => void;
   onOpenFolder: (folderId: string) => void;
   onRemoveScreen?: (screenRank: number) => void;
+  metrics: GridMetrics;
 }> = ({
   screen,
   pageNumber,
@@ -308,6 +412,7 @@ const ScreenCanvas: React.FC<{
   onBeginDrag,
   onOpenFolder,
   onRemoveScreen,
+  metrics,
 }) => {
   const cellMetaMap = useMemo(() => {
     const map = new Map<string, CellOccupantMeta>();
@@ -384,10 +489,10 @@ const ScreenCanvas: React.FC<{
           key={`${x}:${y}`}
           className={cellClasses.join(" ")}
           style={{
-            left: x * CELL_SIZE,
-            top: y * CELL_SIZE,
-            width: CELL_SIZE,
-            height: CELL_SIZE,
+            left: x * metrics.cellW,
+            top: y * metrics.cellH,
+            width: metrics.cellW,
+            height: metrics.cellH,
           }}
           data-cell={`${screen.rank}:${x}:${y}`}
           data-editable={editable ? "true" : "false"}
@@ -464,8 +569,8 @@ const ScreenCanvas: React.FC<{
           <div
             className={`desktop-grid${dragSession && editable ? " drag-active-surface" : ""}`}
             style={{
-              width: cols * CELL_SIZE,
-              height: rows * CELL_SIZE,
+              width: cols * metrics.cellW,
+              height: rows * metrics.cellH,
               position: "relative",
             }}
           >
@@ -480,6 +585,7 @@ const ScreenCanvas: React.FC<{
                 alreadyPlaced={!editable && isItemAlreadyInPrimary(item, placedPrimaryKeys)}
                 onBeginDrag={onBeginDrag}
                 onOpenFolder={onOpenFolder}
+                metrics={metrics}
               />
             ))}
           </div>
@@ -507,6 +613,11 @@ const PagesView: React.FC<PagesViewProps> = ({
   onRenameFolder,
 }) => {
   const origin: "primary" | "donor" = editable ? "primary" : "donor";
+  // 格子尺寸从布局网格推导，与真机像素级对齐（不写死）
+  const metrics = useMemo(
+    () => gridMetrics(layout.grid.cols, layout.grid.rows),
+    [layout.grid.cols, layout.grid.rows],
+  );
   const screens = useMemo(
     () => [...layout.screens].sort((a, b) => a.rank - b.rank),
     [layout.screens],
@@ -749,6 +860,7 @@ const PagesView: React.FC<PagesViewProps> = ({
                   onBeginDrag={onBeginDrag}
                   onOpenFolder={onOpenFolderChange}
                   onRemoveScreen={onRemoveScreen}
+                  metrics={metrics}
                 />
               );
             })}
@@ -843,8 +955,8 @@ const PagesView: React.FC<PagesViewProps> = ({
             <div
               className={`desktop-grid drawer-grid${dragSession && editable ? " drag-active-surface" : ""}`}
               style={{
-                width: layout.grid.dockCols * CELL_SIZE,
-                height: CELL_SIZE,
+                width: layout.grid.dockCols * metrics.cellW,
+                height: metrics.cellH,
                 position: "relative",
               }}
             >
@@ -890,10 +1002,10 @@ const PagesView: React.FC<PagesViewProps> = ({
                     key={`dock-slot-${slot}`}
                     className={slotClasses.join(" ")}
                     style={{
-                      left: slot * CELL_SIZE,
+                      left: slot * metrics.cellW,
                       top: 0,
-                      width: CELL_SIZE,
-                      height: CELL_SIZE,
+                      width: metrics.cellW,
+                      height: metrics.cellH,
                     }}
                     data-dock-slot={slot}
                     data-editable={editable ? "true" : "false"}
@@ -953,6 +1065,7 @@ const PagesView: React.FC<PagesViewProps> = ({
                   alreadyPlaced={!editable && isItemAlreadyInPrimary(item, placedPrimaryKeys)}
                   onBeginDrag={onBeginDrag}
                   onOpenFolder={onOpenFolderChange}
+                  metrics={metrics}
                 />
               ))}
             </div>

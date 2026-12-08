@@ -68,6 +68,13 @@ type PanelTab = "samsung" | "nova" | "save";
 
 const SAMSUNG_DEFAULT_PREVIEW_COLS = 3 as const;
 
+/**
+ * 启动时自动加载的 Lawnchair 数据库网格标识，对应 public/launcher_<该值>.db。
+ * 4 列 6 行 4 热座 = launcher_6_4_4.db。
+ * 把你要看的库放到该路径即可开机直接看到真实布局。
+ */
+const DEFAULT_LC_GRID = "6_4_4";
+
 interface OpenFolderModalState {
   origin: "primary" | "donor";
   folderId: string;
@@ -648,14 +655,31 @@ const App: React.FC = () => {
       }
 
       if (cancelled) return;
-      fetch("/sample/sample.novabackup")
+      // 优先自动加载 Lawnchair 桌面数据库，便于直接看到真实大文件夹布局。
+      // 只有 launcher_*.db 不存在时才退回上游的 Nova 示例预览。
+      fetch(`/launcher_${DEFAULT_LC_GRID}.db`)
         .then((response) => (response.ok ? response.arrayBuffer() : Promise.reject()))
         .then((bytes) => {
           if (!cancelled) {
-            void openBackupIntoSlot(new Uint8Array(bytes), "sample.novabackup", "primary", false);
+            void openBackupIntoSlot(
+              new Uint8Array(bytes),
+              `launcher_${DEFAULT_LC_GRID}.db`,
+              "primary",
+              false,
+            );
           }
         })
-        .catch(() => undefined);
+        .catch(() => {
+          // 没有 Lawnchair 库时，退回上游示例
+          fetch("/sample/sample.novabackup")
+            .then((response) => (response.ok ? response.arrayBuffer() : Promise.reject()))
+            .then((bytes) => {
+              if (!cancelled) {
+                void openBackupIntoSlot(new Uint8Array(bytes), "sample.novabackup", "primary", false);
+              }
+            })
+            .catch(() => undefined);
+        });
     };
 
     void init();
