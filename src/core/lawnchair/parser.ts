@@ -105,6 +105,16 @@ export function readFavorites(db: SqlDatabase): LawnchairRow[] {
   return rows;
 }
 
+/**
+ * 从包名推导真机图标文件路径。
+ * 图标由 `public/icons/<包名把点换成下划线>.png` 提供，
+ * 与 `public/icons/index.json` 索引一致；缺失时返回 undefined，界面回退首字母。
+ */
+export function iconPathForPackage(pkg: string): string | undefined {
+  if (!pkg) return undefined;
+  return `/icons/${pkg.replace(/\./g, "_")}.png`;
+}
+
 /** 把一行 app item 转成 LayoutItem */
 function toAppItem(row: LawnchairRow, screenRank: number, rank?: number): LayoutItem {
   const parsed = parseNovaIntent(row.intent);
@@ -117,6 +127,7 @@ function toAppItem(row: LawnchairRow, screenRank: number, rank?: number): Layout
     packageName,
     activityName: normalizeActivityName(packageName, activityName),
     intentUri: row.intent ?? "",
+    iconUrl: iconPathForPackage(packageName),
     placement: {
       container: "desktop",
       screenId: row.screen,
