@@ -4,6 +4,7 @@ import {
   formatRelativeTimeAgo,
   type SavedWorkspaceRecord,
 } from "../core/persistence";
+import { useI18n } from "../i18n/I18nProvider";
 
 interface LoadSaveModalProps {
   saves: SavedWorkspaceRecord[];
@@ -41,6 +42,7 @@ const LoadSaveModal: React.FC<LoadSaveModalProps> = ({
   onDeleteSave,
   onClose,
 }) => {
+  const { t } = useI18n();
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   useEffect(() => {
@@ -54,35 +56,32 @@ const LoadSaveModal: React.FC<LoadSaveModalProps> = ({
         className="help-modal-card saves-modal-card"
         role="dialog"
         aria-modal="true"
-        aria-label="Saved Workspaces"
+        aria-label={t("saves.title")}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="folder-modal-header mb-3">
-          <h5 className="mb-0">Saved Workspaces ({saves.length})</h5>
+          <h5 className="mb-0">{t("saves.titleCount", { count: saves.length })}</h5>
           <button
             type="button"
             className="btn btn-sm btn-outline-light ms-2"
             onClick={onClose}
-            aria-label="Close saved workspaces"
+            aria-label={t("saves.close")}
           >
             <i className="fas fa-times" aria-hidden="true" />
           </button>
         </div>
 
         {saves.length === 0 ? (
-          <p className="text-muted mb-0">
-            No saved workspaces yet. Your edits autosave automatically once you load a backup, or
-            you can create named snapshots under the <strong>Save Snapshot</strong> tab.
-          </p>
+          <p className="text-muted mb-0">{t("saves.empty")}</p>
         ) : (
           <div className="saves-list">
             {saves.map((save) => {
               const title = save.isAutosave
-                ? "Autosave"
-                : save.name.trim() || save.sourceFilename || "Unnamed Save";
+                ? t("saves.autosave")
+                : save.name.trim() || save.sourceFilename || t("saves.unnamed");
               const origDateStr = save.originalBackupTimestamp
                 ? formatBackupDate(save.originalBackupTimestamp)
-                : "Unknown backup date";
+                : t("saves.unknownDate");
               const relModified = formatRelativeTimeAgo(save.updatedAt, nowMs);
 
               return (
@@ -94,30 +93,32 @@ const LoadSaveModal: React.FC<LoadSaveModalProps> = ({
                   <div className="save-entry-meta">
                     <div className="save-entry-title-row">
                       <strong className="save-entry-title">{title}</strong>
-                      {save.isAutosave && <span className="save-autosave-badge">Auto</span>}
+                      {save.isAutosave && (
+                        <span className="save-autosave-badge">{t("saves.autoBadge")}</span>
+                      )}
                       <span className={`format-badge format-${save.sourceFormat}`}>
                         {save.sourceFormat === "nova" ? "Nova" : "Samsung"}
                       </span>
                     </div>
                     <div className="save-entry-sub">
-                      <span title="Source backup file">
+                      <span title={t("saves.sourceFile")}>
                         <i className="fas fa-file-archive me-1" />
                         {save.sourceFilename}
                       </span>
                       {save.donorFilename && (
-                        <span title="Bundled reference backup">
+                        <span title={t("saves.bundledReference")}>
                           <i className="fas fa-layer-group me-1" aria-hidden="true" />
-                          Ref: {save.donorFilename}
+                          {t("saves.refPrefix", { name: save.donorFilename })}
                         </span>
                       )}
                     </div>
                     <div className="save-entry-timestamps">
                       <span>
-                        Original backup: <strong>{origDateStr}</strong>
+                        {t("saves.originalBackup")} <strong>{origDateStr}</strong>
                       </span>
                       <span className="save-dot">•</span>
                       <span>
-                        Modified <strong>{relModified}</strong>
+                        {t("saves.modified")} <strong>{relModified}</strong>
                       </span>
                     </div>
                   </div>
@@ -127,14 +128,14 @@ const LoadSaveModal: React.FC<LoadSaveModalProps> = ({
                       className="btn btn-sm btn-primary"
                       onClick={() => onLoadSave(save)}
                     >
-                      Load
+                      {t("saves.load")}
                     </button>
                     <button
                       type="button"
                       className="btn btn-sm btn-outline-danger"
                       onClick={() => onDeleteSave(save.id)}
-                      title="Delete this saved workspace"
-                      aria-label={`Delete ${title}`}
+                      title={t("saves.deleteTitle")}
+                      aria-label={t("saves.deleteAria", { name: title })}
                     >
                       <i className="fas fa-trash-alt" />
                     </button>

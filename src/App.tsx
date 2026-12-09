@@ -32,13 +32,16 @@ import {
   readCachedPlayStoreMetadata,
   removeScreen,
   renameFolder,
+  resizeFolder,
   renderSamsungPreviewPng,
   resizeDesktopGrid,
   resizeDockSlots,
   SAMSUNG_FOLDER_GRIDS,
+  serializeLawnchairDb,
   serializeNovaBackup,
   serializeSamsungXml,
   unwrapSingleItemFolder,
+  validateLayoutFits,
   writeAutoFetchPlayPreference,
   type ConversionWarning,
   type DockEdge,
@@ -51,6 +54,8 @@ import {
   type SavedExportPreferences,
   type SavedWorkspaceRecord,
 } from "./core";
+import { PROJECT } from "./config/project";
+import { useI18n } from "./i18n/I18nProvider";
 import FileForm from "./components/FileForm";
 import HelpModal, { type ExportCompletedInfo, type HelpTopic } from "./components/HelpModal";
 import LoadSaveModal from "./components/LoadSaveModal";
@@ -64,16 +69,15 @@ import {
 } from "./components/PointerDragLayer";
 
 type LoadState = "idle" | "loading" | "loaded";
-type PanelTab = "samsung" | "nova" | "save";
+type PanelTab = "samsung" | "nova" | "lawnchair" | "save";
 
 const SAMSUNG_DEFAULT_PREVIEW_COLS = 3 as const;
 
 /**
  * 启动时自动加载的 Lawnchair 数据库网格标识，对应 public/launcher_<该值>.db。
- * 4 列 6 行 4 热座 = launcher_6_4_4.db。
- * 把你要看的库放到该路径即可开机直接看到真实布局。
+ * 取值来自 `PROJECT.defaultLawnchairDbGrid`，不在组件里写死。
  */
-const DEFAULT_LC_GRID = "6_4_4";
+const DEFAULT_LC_GRID = PROJECT.defaultLawnchairDbGrid;
 
 interface OpenFolderModalState {
   origin: "primary" | "donor";
@@ -107,25 +111,14 @@ export interface GroupedWarningSection {
   entries: string[];
 }
 
-const WARNING_CATEGORY_TITLES: Record<ConversionWarning["code"], string> = {
-  "subgrid-snapped":
-    "Half-cell (subgrid) widgets snapped to whole grid cells (One UI Home requires integer cells)",
-  "nova-gesture-dropped": "Per-icon swipe gestures dropped",
-  "work-profile-downgraded":
-    "Work Profile apps also in Personal Profile (will restore as Personal shortcuts)",
-  "work-only-skipped":
-    "Work-only apps not found in Personal Profile (will be dropped on restore unless installed in Personal)",
-  "extra-dock-page-dropped": "Extra Nova dock pages dropped (One UI Home has a single dock page)",
-  "stacked-widget-flattened":
-    "Samsung widget stacks flattened to primary widget (Nova Launcher does not support swipeable widget stacks)",
-  "widget-skipped": "Home screen widgets requiring manual tap-to-bind or skipped",
-  "unsupported-action": "Launcher-specific shortcut actions skipped",
-  collision: "Items nudged to nearby cells to avoid overlap",
-  "hotseat-duplicate": "Duplicate dock slot items skipped",
-  "out-of-bounds": "Items skipped because all target slots were full",
-};
-
-export function groupConversionWarnings(warnings: ConversionWarning[]): GroupedWarningSection[] {
+/**
+ * 把转换告警按 code 分组，标题由调用方传入的翻译函数解析，
+ * 这样同一份分组逻辑对任意语言都成立。
+ */
+export function groupConversionWarnings(
+  warnings: ConversionWarning[],
+  heading: (code: ConversionWarning["code"]) => string,
+): GroupedWarningSection[] {
   const map = new Map<ConversionWarning["code"], string[]>();
   for (const w of warnings) {
     const list = map.get(w.code) ?? [];
@@ -142,7 +135,7 @@ export function groupConversionWarnings(warnings: ConversionWarning[]): GroupedW
     );
     return {
       code,
-      heading: WARNING_CATEGORY_TITLES[code] ?? code,
+      heading: heading(code),
       totalCount: rawEntries.length,
       entries,
     };
@@ -158,7 +151,9 @@ async function parseBackupBytes(bytes: Uint8Array, filename: string): Promise<La
   if (extension === "db" || filename.toLowerCase().startsWith("launcher_")) {
     const db = await openSqlite(bytes);
     try {
-      return parseLawnchairDb(filename, db);
+      const layout = parseLawnchairDb(filename, db);
+      // 保留原始字节，导出时用它重建完全相同的 schema
+      return { ...layout, lawnchairDbBytes: bytes };
     } finally {
       db.close();
     }
@@ -170,9 +165,7 @@ async function parseBackupBytes(bytes: Uint8Array, filename: string): Promise<La
   if (extension === "xml") {
     return parseSamsungXml(new TextDecoder().decode(bytes));
   }
-  throw new Error(
-    "选择 Nova (.novabackup)、Samsung Home Up (.exml / .xml) 或 Lawnchair (launcher_*.db) 备份文件。",
-  );
+  throw new Error("UNSUPPORTED_FILE_TYPE");
 }
 
 async function saveOrDownloadBlob(
@@ -234,19 +227,17 @@ function stripPlayStoreCachedMetadata(
 }
 
 const CompatibilityNotesBox: React.FC<{ warnings: ConversionWarning[] }> = ({ warnings }) => {
-  const groups = useMemo(() => groupConversionWarnings(warnings), [warnings]);
+  const { t } = useI18n();
+  const groups = useMemo(
+    () => groupConversionWarnings(warnings, (code) => t(`warnings.category.${code}`)),
+    [warnings, t],
+  );
   if (groups.length === 0) return null;
 
   return (
     <details className="conversion-notes mt-3">
-      <summary>
-        Migrating from one launcher format to another will result in the loss of launcher-specific
-        features ({warnings.length})
-      </summary>
-      <p className="mt-2 mb-2">
-        Migrating from one launcher format to another will result in the loss of launcher-specific
-        features, including:
-      </p>
+      <summary>{t("warnings.summary", { count: warnings.length })}</summary>
+      <p className="mt-2 mb-2">{t("warnings.intro")}</p>
       <div className="conversion-groups">
         {groups.map((group) => (
           <div key={group.code} className="conversion-group-block">
@@ -266,6 +257,7 @@ const CompatibilityNotesBox: React.FC<{ warnings: ConversionWarning[] }> = ({ wa
 };
 
 const App: React.FC = () => {
+  const { t } = useI18n();
   const [rawPrimaryLayout, setRawPrimaryLayout] = useState<LauncherLayout>();
   const [primaryFilename, setPrimaryFilename] = useState<string>("");
   const [primaryBackupTimestamp, setPrimaryBackupTimestamp] = useState<number | undefined>();
@@ -287,7 +279,7 @@ const App: React.FC = () => {
   const [toast, setToast] = useState<BottomToastState | null>(null);
   const toastTimerRef = useRef<number | undefined>(undefined);
 
-  // Panel tabs: Nova Export, Samsung Export, or Save Snapshot (defaults to same -> same format)
+  // Panel tabs: Nova Export, Samsung Export, Lawnchair Database, or Save Snapshot
   const [panelTab, setPanelTab] = useState<PanelTab>("nova");
   const [lastLauncherTab, setLastLauncherTab] = useState<"samsung" | "nova">("nova");
 
@@ -420,7 +412,8 @@ const App: React.FC = () => {
 
   const placedPrimaryKeys = useMemo(() => collectPlacedAppKeys(primaryLayout), [primaryLayout]);
 
-  const activeTargetLauncher: "samsung" | "nova" = panelTab === "save" ? lastLauncherTab : panelTab;
+  const activeTargetLauncher: "samsung" | "nova" =
+    panelTab === "save" || panelTab === "lawnchair" ? lastLauncherTab : panelTab;
 
   const primaryFolderDisplay = useMemo(
     () =>
@@ -495,7 +488,8 @@ const App: React.FC = () => {
       }
       setLoadState("loaded");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+      const raw = caught instanceof Error ? caught.message : String(caught);
+      setError(raw === "UNSUPPORTED_FILE_TYPE" ? t("errors.unsupportedFile") : raw);
       setLoadState("idle");
     }
   };
@@ -822,7 +816,9 @@ const App: React.FC = () => {
       await refreshSavedWorkspaces();
       setManualSaveName("");
       showToast(
-        trimmedName ? `Saved snapshot "${trimmedName}".` : "Saved workspace snapshot.",
+        trimmedName
+          ? t("snapshot.saved", { name: trimmedName })
+          : t("snapshot.savedUnnamed"),
         "success",
       );
     } catch (caught) {
@@ -939,6 +935,50 @@ const App: React.FC = () => {
     }
   };
 
+  /**
+   * 导出 Lawnchair 数据库。
+   *
+   * 必须用原始库字节重建：Lawnchair 的 schema、索引与其他表都必须原样保留，
+   * 只重写 favorites 表。因此没有原始字节时直接拒绝并提示，而不是造一个残缺的库。
+   */
+  const exportLawnchairDb = async (): Promise<void> => {
+    const original = rawPrimaryLayout?.lawnchairDbBytes;
+    if (!rawPrimaryLayout || !original) {
+      showToast(t("lawnchair.exportNeedsDb"), "warning");
+      return;
+    }
+    try {
+      const db = await openSqlite(original);
+      let result: { bytes: Uint8Array; stats: ReturnType<typeof serializeLawnchairDb>["stats"] };
+      try {
+        result = serializeLawnchairDb(db, rawPrimaryLayout);
+      } finally {
+        db.close();
+      }
+
+      const fits = validateLayoutFits(rawPrimaryLayout);
+      const filename = rawPrimaryLayout.lawnchairDbFilename ?? primaryFilename ?? "launcher.db";
+      const savedDevPath = await saveOrDownloadBlob(
+        new Blob([result.bytes as unknown as BlobPart], { type: "application/octet-stream" }),
+        filename,
+        saveToDevServer,
+      );
+      setExportModalInfo({
+        target: "lawnchair",
+        filename,
+        savedDevPath,
+      });
+      showToast(
+        fits.ok
+          ? t("lawnchair.exportDone", { filename })
+          : `${t("lawnchair.exportDone", { filename })} — ${fits.problems.length}`,
+        "success",
+      );
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : String(caught));
+    }
+  };
+
   const clearDragState = (): void => {
     setDragSession(null);
     setHoverTarget(null);
@@ -976,7 +1016,7 @@ const App: React.FC = () => {
     if (!primaryLayout || !rawPrimaryLayout) return;
 
     if (finalHover && !finalHover.allowed) {
-      showToast(finalHover.rejectionReason || "Cannot drop item at that position.", "warning");
+      showToast(finalHover.rejectionReason || t("errors.dropRejected"), "warning");
       return;
     }
 
@@ -1005,7 +1045,7 @@ const App: React.FC = () => {
     const outcome = evaluateDropOutcome(rawPrimaryLayout, dragSource, resolved);
 
     if (!outcome.accepted) {
-      showToast(outcome.rejectionReason || "Cannot drop item at that position.", "warning");
+      showToast(outcome.rejectionReason || t("errors.dropRejected"), "warning");
       return;
     }
 
@@ -1035,6 +1075,24 @@ const App: React.FC = () => {
 
   const handleRenameFolder = (folderId: string, newTitle: string): void => {
     markUserEditedPrimary((prev) => renameFolder(prev, folderId, newTitle));
+  };
+
+  /**
+   * 拖拽把手改文件夹尺寸。
+   * 校验失败时弹出提示且不改布局，让用户看到为什么没生效。
+   */
+  const handleResizeFolder = (folderId: string, spanX: number, spanY: number): void => {
+    setRawPrimaryLayout((prev) => {
+      if (!prev) return prev;
+      const result = resizeFolder(prev, folderId, spanX, spanY, prev.lawnchairBranch);
+      if (!result.ok) {
+        if (result.reason) showToast(result.reason, "warning");
+        return prev;
+      }
+      setHasUserLoadedPrimary(true);
+      setIsDirty(true);
+      return result.layout;
+    });
   };
 
   const handleUnwrapFolder = (folderId: string): void => {
@@ -1113,14 +1171,13 @@ const App: React.FC = () => {
 
           if (summary.foundCount > 0) {
             showToast(
-              `Resolved ${summary.foundCount} ${summary.foundCount === 1 ? "app" : "apps"} online.`,
+              summary.foundCount === 1
+                ? t("play.resolvedOne", { count: summary.foundCount })
+                : t("play.resolved", { count: summary.foundCount }),
               "success",
             );
           } else if (summary.transientErrorCount > 0) {
-            showToast(
-              "Could not reach app stores right now — toggle off and on to retry.",
-              "warning",
-            );
+            showToast(t("play.unreachable"), "warning");
           }
         }
       } finally {
@@ -1137,21 +1194,18 @@ const App: React.FC = () => {
     <div id="page-home">
       {/* Top Toolbar: Primary, Progressive Reference, & Saved Workspaces */}
       <div className="top-control-bar">
-        <p className="mb-2">
-          Open, edit, and convert Nova Launcher and Samsung Home Up home screen backups locally in
-          your browser.
-        </p>
+        <p className="mb-2">{t("app.tagline")}</p>
         <div className="file-actions-row">
           <FileForm
             id="primaryInputFile"
-            label="Load Primary Backup"
+            label={t("actions.loadPrimary")}
             variant="primary"
             onChange={onChangePrimaryFile}
           />
           {hasUserLoadedPrimary && (
             <FileForm
               id="donorInputFile"
-              label="Load Reference Backup"
+              label={t("actions.loadReference")}
               variant="secondary"
               onChange={onChangeDonorFile}
             />
@@ -1166,15 +1220,15 @@ const App: React.FC = () => {
               }}
             >
               <i className="fas fa-history me-1" aria-hidden="true" />
-              Saved Workspaces ({savedWorkspaces.length})
+              {t("actions.savedWorkspaces", { count: savedWorkspaces.length })}
             </button>
           )}
           <button
             type="button"
             className="help-icon-btn"
             onClick={() => setHelpTopic("load-backups")}
-            title="Where to find backup files on your phone"
-            aria-label="Help: Where to find backup files"
+            title={t("actions.helpLoadBackups")}
+            aria-label={t("actions.helpLoadBackups")}
           >
             <i className="fas fa-question" aria-hidden="true" />
           </button>
@@ -1182,11 +1236,11 @@ const App: React.FC = () => {
 
         {import.meta.env.DEV && devFixtures.length > 0 && (
           <details className="dev-fixtures-drawer mt-3">
-            <summary>Developer Test Fixtures</summary>
+            <summary>{t("dev.fixtures")}</summary>
             <div className="dev-fixtures-controls">
               <select
                 className="form-select form-select-sm me-2"
-                aria-label="Dev local backup fixture"
+                aria-label={t("dev.fixtureAria")}
                 value={selectedDevFixture}
                 onChange={(e) => setSelectedDevFixture(e.target.value)}
               >
@@ -1204,7 +1258,7 @@ const App: React.FC = () => {
                   if (chosen) void fetchBackupIntoSlot(chosen.url, chosen.name, "primary", true);
                 }}
               >
-                Load as Primary
+                {t("dev.loadAsPrimary")}
               </button>
               <button
                 type="button"
@@ -1214,7 +1268,7 @@ const App: React.FC = () => {
                   if (chosen) void fetchBackupIntoSlot(chosen.url, chosen.name, "donor", true);
                 }}
               >
-                Load as Reference
+                {t("dev.loadAsReference")}
               </button>
               <label className="mb-0">
                 <input
@@ -1223,14 +1277,14 @@ const App: React.FC = () => {
                   checked={saveToDevServer}
                   onChange={(e) => setSaveToDevServer(e.target.checked)}
                 />
-                <small className="text-muted">Save exports to dev server</small>
+                <small className="text-muted">{t("dev.saveToDevServer")}</small>
               </label>
             </div>
           </details>
         )}
       </div>
 
-      {loadState === "loading" && <div className="alert alert-primary">Opening backup file...</div>}
+      {loadState === "loading" && <div className="alert alert-primary">{t("app.loading")}</div>}
       {error && <div className="alert alert-danger">{error}</div>}
 
       {primaryLayout && (
@@ -1238,7 +1292,7 @@ const App: React.FC = () => {
           {/* Export & Save Panel with Brand Icons & Launcher-Specific Folder Controls */}
           <div className={`export-panel card ${showPlayResolveRow ? "mb-3" : "mb-4"}`}>
             <div className="export-tabs-header">
-              <div className="btn-group flex-wrap" role="tablist" aria-label="Export or save">
+              <div className="btn-group flex-wrap" role="tablist" aria-label={t("tabs.groupLabel")}>
                 <button
                   type="button"
                   role="tab"
@@ -1249,7 +1303,7 @@ const App: React.FC = () => {
                   onClick={() => selectLauncherTab("nova")}
                 >
                   <img src="/nova-icon.png" alt="" className="tab-brand-icon" />
-                  Nova Launcher
+                  {t("tabs.nova")}
                 </button>
                 <button
                   type="button"
@@ -1261,7 +1315,19 @@ const App: React.FC = () => {
                   onClick={() => selectLauncherTab("samsung")}
                 >
                   <img src="/homeup-icon.png" alt="" className="tab-brand-icon" />
-                  Samsung Home Up
+                  {t("tabs.samsung")}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={panelTab === "lawnchair"}
+                  className={`btn export-tab-btn ${
+                    panelTab === "lawnchair" ? "btn-primary" : "btn-outline-primary"
+                  }`}
+                  onClick={() => setPanelTab("lawnchair")}
+                >
+                  <i className="fas fa-mobile-screen" aria-hidden="true" />
+                  {t("tabs.lawnchair")}
                 </button>
                 <button
                   type="button"
@@ -1273,13 +1339,18 @@ const App: React.FC = () => {
                   onClick={() => setPanelTab("save")}
                 >
                   <i className="fas fa-bookmark" aria-hidden="true" />
-                  Save Snapshot
+                  {t("tabs.snapshot")}
                 </button>
               </div>
               <span className="export-grid-summary">
-                Grid: {primaryLayout.grid.cols} × {primaryLayout.grid.rows} · Dock:{" "}
-                {primaryLayout.grid.dockCols} slots · {primaryLayout.screens.length}{" "}
-                {primaryLayout.screens.length === 1 ? "page" : "pages"}
+                {t("grid.summary", {
+                  cols: primaryLayout.grid.cols,
+                  rows: primaryLayout.grid.rows,
+                  dock: primaryLayout.grid.dockCols,
+                  pages: `${primaryLayout.screens.length} ${
+                    primaryLayout.screens.length === 1 ? t("grid.page") : t("grid.pages")
+                  }`,
+                })}
               </span>
             </div>
 
@@ -1295,7 +1366,7 @@ const App: React.FC = () => {
                         if (hasUserLoadedPrimary) setIsDirty(true);
                       }}
                     />
-                    Include home screen widgets
+                    {t("samsung.includeWidgets")}
                   </label>
                   <label className="export-checkbox">
                     <input
@@ -1306,7 +1377,7 @@ const App: React.FC = () => {
                         if (hasUserLoadedPrimary) setIsDirty(true);
                       }}
                     />
-                    Export app drawer folders
+                    {t("samsung.exportDrawerFolders")}
                   </label>
                   <label className="export-checkbox">
                     <input
@@ -1318,16 +1389,16 @@ const App: React.FC = () => {
                         if (hasUserLoadedPrimary) setIsDirty(true);
                       }}
                     />
-                    Convert app drawer tabs into folders
+                    {t("samsung.convertDrawerTabs")}
                   </label>
                 </div>
 
                 <div className="folder-settings-row mb-3">
                   <label className="folder-select-group">
-                    <span>Open folder grid (Cols × Rows):</span>
+                    <span>{t("samsung.openFolderGrid")}</span>
                     <select
                       className="form-select form-select-sm"
-                      aria-label="Samsung open folder grid"
+                      aria-label={t("samsung.openFolderGridAria")}
                       value={samsungFolderGrid}
                       onChange={(e) => {
                         setSamsungFolderGrid(e.target.value as SamsungFolderGrid);
@@ -1346,14 +1417,14 @@ const App: React.FC = () => {
                 <div className="export-buttons-row">
                   <button className="btn btn-primary" type="button" onClick={exportHomeUpBundle}>
                     <i className="fas fa-download me-2" aria-hidden="true" />
-                    Export Home Up Bundle (.zip)
+                    {t("actions.exportHomeUp")}
                   </button>
                   <button
                     type="button"
                     className="help-icon-btn"
                     onClick={() => setHelpTopic("homeup-restore")}
-                    title="How to restore this backup in Samsung Home Up"
-                    aria-label="Help: How to restore in Samsung Home Up"
+                    title={t("actions.helpHomeUpRestore")}
+                    aria-label={t("actions.helpHomeUpRestore")}
                   >
                     <i className="fas fa-question" aria-hidden="true" />
                   </button>
@@ -1369,10 +1440,10 @@ const App: React.FC = () => {
               <div className="export-tab-body">
                 <div className="folder-settings-row mb-3">
                   <label className="folder-select-group">
-                    <span>Open folder mode:</span>
+                    <span>{t("nova.openFolderMode")}</span>
                     <select
                       className="form-select form-select-sm"
-                      aria-label="Nova open folder view mode"
+                      aria-label={t("nova.openFolderModeAria")}
                       value={novaFolderStyle}
                       onChange={(e) => {
                         setNovaFolderStyle(e.target.value as NovaFolderStyle);
@@ -1380,18 +1451,18 @@ const App: React.FC = () => {
                         if (hasUserLoadedPrimary) setIsDirty(true);
                       }}
                     >
-                      <option value="WINDOW">Window (auto up to 4 × 4)</option>
-                      <option value="IMMERSIVE">Immersive (custom grid)</option>
+                      <option value="WINDOW">{t("nova.windowMode")}</option>
+                      <option value="IMMERSIVE">{t("nova.immersiveMode")}</option>
                     </select>
                   </label>
 
                   {novaFolderStyle === "IMMERSIVE" && (
                     <>
                       <label className="folder-select-group">
-                        <span>Folder cols:</span>
+                        <span>{t("nova.folderCols")}</span>
                         <select
                           className="form-select form-select-sm"
-                          aria-label="Nova immersive folder columns"
+                          aria-label={t("nova.folderColsAria")}
                           value={novaFolderCols}
                           onChange={(e) => {
                             setNovaFolderCols(Number(e.target.value));
@@ -1407,10 +1478,10 @@ const App: React.FC = () => {
                         </select>
                       </label>
                       <label className="folder-select-group">
-                        <span>Folder rows:</span>
+                        <span>{t("nova.folderRows")}</span>
                         <select
                           className="form-select form-select-sm"
-                          aria-label="Nova immersive folder rows"
+                          aria-label={t("nova.folderRowsAria")}
                           value={novaFolderRows}
                           onChange={(e) => {
                             setNovaFolderRows(Number(e.target.value));
@@ -1429,10 +1500,10 @@ const App: React.FC = () => {
                   )}
 
                   <label className="folder-select-group">
-                    <span>Folder icon preview (Cols × Rows):</span>
+                    <span>{t("nova.iconPreview")}</span>
                     <select
                       className="form-select form-select-sm"
-                      aria-label="Nova closed folder icon preview grid"
+                      aria-label={t("nova.iconPreviewAria")}
                       value={novaPreviewCols}
                       onChange={(e) => {
                         setNovaPreviewCols(Number(e.target.value) as 2 | 3);
@@ -1449,14 +1520,14 @@ const App: React.FC = () => {
                 <div className="export-buttons-row">
                   <button className="btn btn-primary" type="button" onClick={exportNovaArchive}>
                     <i className="fas fa-download me-2" aria-hidden="true" />
-                    Export Nova Backup (.novabackup)
+                    {t("actions.exportNova")}
                   </button>
                   <button
                     type="button"
                     className="help-icon-btn"
                     onClick={() => setHelpTopic("nova-restore")}
-                    title="How to restore a Nova Launcher backup"
-                    aria-label="Help: How to restore in Nova Launcher"
+                    title={t("actions.helpNovaRestore")}
+                    aria-label={t("actions.helpNovaRestore")}
                   >
                     <i className="fas fa-question" aria-hidden="true" />
                   </button>
@@ -1468,19 +1539,51 @@ const App: React.FC = () => {
               </div>
             )}
 
+            {panelTab === "lawnchair" && (
+              <div className="export-tab-body">
+                {primaryLayout.lawnchairDbBytes ? (
+                  <>
+                    <p className="mb-2 text-muted small">{t("lawnchair.exportHint")}</p>
+                    <div className="folder-settings-row mb-3">
+                      <span className="lawnchair-branch-badge">
+                        <i className="fas fa-code-branch me-1" aria-hidden="true" />
+                        {t("lawnchair.branchHint")}:{" "}
+                        {primaryLayout.lawnchairBranch === "large-folder"
+                          ? t("banners.branchLargeFolder")
+                          : t("banners.branchStable")}
+                      </span>
+                    </div>
+                    <div className="export-buttons-row">
+                      <button className="btn btn-primary" type="button" onClick={exportLawnchairDb}>
+                        <i className="fas fa-download me-2" aria-hidden="true" />
+                        {t("actions.exportLawnchair")}
+                      </button>
+                      <button
+                        type="button"
+                        className="help-icon-btn"
+                        onClick={() => setHelpTopic("lawnchair-push")}
+                        title={t("actions.helpLawnchairExport")}
+                        aria-label={t("actions.helpLawnchairExport")}
+                      >
+                        <i className="fas fa-question" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <p className="mb-0 text-muted small">{t("lawnchair.noOriginalDb")}</p>
+                )}
+              </div>
+            )}
+
             {panelTab === "save" && (
               <div className="export-tab-body">
-                <p className="mb-2 text-muted small">
-                  Edits automatically save in the background to an <strong>Autosave</strong> slot in
-                  your browser&rsquo;s IndexedDB. Save a named checkpoint below if you want to
-                  branch or compare multiple layouts:
-                </p>
+                <p className="mb-2 text-muted small">{t("snapshot.intro")}</p>
                 <div className="manual-save-row">
                   <input
                     type="text"
                     className="form-control"
-                    placeholder="Optional snapshot name (e.g. Minimal 5x6 layout)"
-                    aria-label="Snapshot name"
+                    placeholder={t("snapshot.namePlaceholder")}
+                    aria-label={t("snapshot.nameAria")}
                     value={manualSaveName}
                     onChange={(e) => setManualSaveName(e.target.value)}
                     onKeyDown={(e) => {
@@ -1495,7 +1598,7 @@ const App: React.FC = () => {
                     onClick={() => void handleCreateManualSave()}
                   >
                     <i className="fas fa-save me-1" aria-hidden="true" />
-                    Save Snapshot
+                    {t("actions.saveSnapshot")}
                   </button>
                   {savedWorkspaces.length > 0 && (
                     <button
@@ -1506,7 +1609,7 @@ const App: React.FC = () => {
                         setIsLoadSaveModalOpen(true);
                       }}
                     >
-                      Browse Saves ({savedWorkspaces.length})
+                      {t("actions.browseSaves", { count: savedWorkspaces.length })}
                     </button>
                   )}
                 </div>
@@ -1531,15 +1634,18 @@ const App: React.FC = () => {
                     htmlFor="autoFetchPlayIconsSwitch"
                   >
                     <i className="fas fa-globe me-1" aria-hidden="true" />
-                    Resolve unknown apps online
+                    {t("actions.resolveUnknownOnline")}
                     {playFetchProgress !== null ? (
                       <span className="play-resolve-progress ms-1">
                         <i className="fas fa-circle-notch fa-spin me-1" aria-hidden="true" />
-                        (resolving {playFetchProgress.done}/{playFetchProgress.total}&hellip;)
+                        {t("play.resolving", {
+                          done: playFetchProgress.done,
+                          total: playFetchProgress.total,
+                        })}
                       </span>
                     ) : unresolvedPlayPackages.length > 0 ? (
                       <span className="play-resolve-missing-badge ms-1">
-                        ({unresolvedPlayPackages.length} unknown)
+                        {t("play.unknownCount", { count: unresolvedPlayPackages.length })}
                       </span>
                     ) : null}
                   </label>
@@ -1548,8 +1654,8 @@ const App: React.FC = () => {
                   type="button"
                   className="help-icon-btn help-icon-btn-sm"
                   onClick={() => setHelpTopic("play-icons")}
-                  title="How online app lookup works and what is shared"
-                  aria-label="Help: Resolving unknown apps online"
+                  title={t("actions.helpPlayIcons")}
+                  aria-label={t("actions.helpPlayIcons")}
                 >
                   <i className="fas fa-question" aria-hidden="true" />
                 </button>
@@ -1562,25 +1668,36 @@ const App: React.FC = () => {
             <div className="workspace-banner">
               <div className="workspace-banner-left">
                 <span className="workspace-role-pill pill-primary">
-                  {hasUserLoadedPrimary ? "Primary Workspace" : "Sample Preview"}
+                  {hasUserLoadedPrimary ? t("banners.primaryWorkspace") : t("banners.samplePreview")}
                 </span>
                 <span className={`format-badge format-${primaryLayout.sourceFormat}`}>
                   {primaryLayout.sourceFormat === "nova" ? "Nova" : "Samsung"}
                 </span>
+                {primaryLayout.lawnchairBranch && (
+                  <span
+                    className={`format-badge branch-${primaryLayout.lawnchairBranch}`}
+                    title={t("banners.launcherBranch")}
+                  >
+                    <i className="fas fa-code-branch me-1" aria-hidden="true" />
+                    {primaryLayout.lawnchairBranch === "large-folder"
+                      ? t("banners.branchLargeFolder")
+                      : t("banners.branchStable")}
+                  </span>
+                )}
                 <strong className="workspace-filename">
                   {primaryFilename || primaryLayout.sourceFormat}
                 </strong>
                 {primaryBackupTimestamp && (
-                  <span className="workspace-backup-date" title="Original backup date">
+                  <span className="workspace-backup-date" title={t("banners.originalBackupDate")}>
                     <i className="far fa-clock me-1" aria-hidden="true" />
                     {formatBackupDate(primaryBackupTimestamp)}
                   </span>
                 )}
               </div>
               {hasUserLoadedPrimary && lastAutosavedAt && (
-                <span className="autosave-status-pill" title="Stored locally in IndexedDB">
+                <span className="autosave-status-pill" title={t("banners.storedLocally")}>
                   <i className="fas fa-check-circle text-success me-1" aria-hidden="true" />
-                  Autosaved {formatRelativeTimeAgo(lastAutosavedAt)}
+                  {t("banners.autosaved", { when: formatRelativeTimeAgo(lastAutosavedAt) })}
                 </span>
               )}
             </div>
@@ -1603,6 +1720,7 @@ const App: React.FC = () => {
               onAddScreen={handleAddScreen}
               onRemoveScreen={handleRemoveScreen}
               onRenameFolder={handleRenameFolder}
+              onResizeFolder={handleResizeFolder}
             />
           </section>
 
@@ -1611,7 +1729,9 @@ const App: React.FC = () => {
             <section className="workspace-section workspace-donor mt-4">
               <div className="workspace-banner">
                 <div className="workspace-banner-left">
-                  <span className="workspace-role-pill pill-donor">Reference Backup</span>
+                  <span className="workspace-role-pill pill-donor">
+                    {t("banners.referenceBackup")}
+                  </span>
                   <span className={`format-badge format-${donorLayout.sourceFormat}`}>
                     {donorLayout.sourceFormat === "nova" ? "Nova" : "Samsung"}
                   </span>
@@ -1619,7 +1739,7 @@ const App: React.FC = () => {
                     {donorFilename || donorLayout.sourceFormat}
                   </strong>
                   {donorBackupTimestamp && (
-                    <span className="workspace-backup-date" title="Original backup date">
+                    <span className="workspace-backup-date" title={t("banners.originalBackupDate")}>
                       <i className="far fa-clock me-1" aria-hidden="true" />
                       {formatBackupDate(donorBackupTimestamp)}
                     </span>
@@ -1636,7 +1756,7 @@ const App: React.FC = () => {
                   }}
                 >
                   <i className="fas fa-times me-1" aria-hidden="true" />
-                  Close Reference
+                  {t("actions.closeReference")}
                 </button>
               </div>
 

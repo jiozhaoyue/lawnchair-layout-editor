@@ -1,5 +1,12 @@
 export type LayoutSourceFormat = "nova" | "samsung";
 
+/**
+ * Which Lawnchair build a database came from.
+ * `stable` ships no large folders; `large-folder` is the PR #7558 build that
+ * allows folders to occupy 2×2 / 3×3 cells.
+ */
+export type LawnchairBranch = "stable" | "large-folder";
+
 export interface GridConfig {
   rows: number;
   cols: number;
@@ -156,6 +163,16 @@ export interface LauncherLayout {
   screens: ScreenModel[];
   /** Primary dock items (page 0 in Nova, or `<hotseat>` in Samsung). */
   hotseat: LayoutItem[];
+  /**
+   * Lawnchair build detected from the database contents.
+   * `stable` = no folder spans beyond 1×1; `large-folder` = at least one folder
+   * occupying more than one cell (Lawnchair PR #7558). Absent for non-Lawnchair sources.
+   */
+  lawnchairBranch?: LawnchairBranch;
+  /** Original Lawnchair database bytes, kept so the exact schema can be rebuilt on export. */
+  lawnchairDbBytes?: Uint8Array;
+  /** Original Lawnchair database filename (encodes rows × cols × hotseat). */
+  lawnchairDbFilename?: string;
   /** All dock pages when source format supports multiple dock pages (Nova). */
   dockPages?: DockPageModel[];
   /** App drawer groups/folders (`drawer_groups` in Nova, `<appOrder>` folders in Samsung). */

@@ -1,137 +1,146 @@
 # Lawnchair Layout Editor
 
-在浏览器里打开、可视化编辑 Lawnchair 桌面数据库（`launcher_<行>_<列>_<热座>.db`），改完导出可回推的 `.db`。全部本地处理，文件不上传。
+Browser-based editor for launcher home-screen layouts. It opens, edits and
+re-exports **Lawnchair** databases (`launcher_<rows>_<cols>_<hotseat>.db`) plus
+**Nova Launcher** (`.novabackup`) and **Samsung Home Up** (`.exml`) backups.
+Every byte is processed in the browser; no file is uploaded anywhere.
 
-**这是面向所有 Lawnchair 用户的通用工具，不含任何特定设备或个人的布局数据。** 仓库不收录 `*.db` 与备份文件（见 `.gitignore`），任何人克隆后导入自己的库即可使用。
+This is a general-purpose tool for all Lawnchair users and contains no device
+or personal layout data. Databases and backups are excluded from version
+control (see `.gitignore`) — clone the repository and load your own file.
 
----
+## Layout
 
-## 来源与许可状态（必读）
-
-本项目是 **`SamLeatherdale/novalaunchereditor`** 的衍生改造，数据层从 Nova/Samsung 备份扩展为 Lawnchair 数据库。
-
-- 上游仓库：https://github.com/SamLeatherdale/novalaunchereditor
-- 上游作者：Sam Leatherdale
-- **上游仓库当前未附带 LICENSE 文件。** 本项目不声称任何上游未声明的许可，也不声称本项目自身为 MIT。若上游后续补充许可，以彼时上游为准。
-- 上游界面、文案、署名归属上游作者，本项目不修改这些标识。
-
----
-
-## 目标：明确支持两种 Lawnchair
-
-Lawnchair 长期没有发布稳定版，社区实际在用的是两个分支，二者对大文件夹的支持不同。本项目**同时支持这两种**，导入时自动识别。
-
-| 分支 | 识别依据 | 大文件夹 |
-|---|---|---|
-| **稳定版**（官方 release） | 库里不存在 `spanX×spanY > 1` 的 `itemType=2`，且文件夹 `options` 不含大文件夹标志位 | **不支持**。3×3 形状无法生成，编辑器会拒绝并提示 |
-| **大文件夹 PR 版**（PR #7558，commit `739db18c`） | 库里存在 `spanX×spanY > 1` 的 `itemType=2`，`options` 含 `FLAG_LARGE_FOLDER` | **支持**。可编辑 1×1 / 2×2 / 3×3 三种形状 |
-
-### 大文件夹的真实语义（设备实测，非推测）
-
-`favorites` 表里，一个文件夹是**一行** `itemType=2` 的记录，占 `spanX × spanY` 格；它的成员是 `itemType=0`、`container = 文件夹_id` 的行。
-
-封面预览不是「一格一图标铺满」，而是**大图标 + 末位一个 4 宫格小预览槽**：
-
-| 文件夹形状 | 大图标数 | 末位小预览槽 | 可见图标总数 |
-|---|---|---|---|
-| **2×2** | **3** | 1 个 4 宫格 | 3 + 4 = 7 |
-| **3×3** | **8** | 1 个 4 宫格 | 8 + 4 = 12 |
-
-设备实测印证：Google 文件夹 3×3、23 个成员、`options=1280`（`0x500` = `FLAG_LARGE_FOLDER | FLAG_LARGE_FOLDER_SCROLL_HORIZONTAL`）。
-
-`options` 实测出现两个值：`1280`（`0x500`）与 `1288`（`0x508`）。
-
----
-
-## 数据库字段真值（写库必须遵守）
-
-| 字段 | 规则 |
+| Path | Purpose |
 |---|---|
-| `container` | `-100` 桌面 / `-101` 热座 / `>0` 属于该文件夹 |
-| `itemType` | `0` 应用 / `1` 小组件 / `2` 文件夹 |
-| 文件夹子项 | `spanX = spanY = 1`、`cellX = cellY = 0`、`rank = 0..n-1` 连续无间隔 |
-| `modified` | **必须写 0**。写时间戳会被判库损坏并整库重建 |
-| 大文件夹 `options` | 写 `1280` |
-| 库名 | `launcher_<行>_<列>_<热座>.db`，例如 4 列 6 行 4 热座 = `launcher_6_4_4.db` |
-| 部署路径 | `/data/user/0/<包名>/databases/` —— 不要用 `/data/data/`（软链，SELinux 上下文不同会 `SQLITE_CANTOPEN`） |
+| `src/App.tsx` | Application shell: import, export, autosave, drag routing |
+| `src/config/project.ts` | Single source for repository URLs, upstream credit, supported formats, locale list |
+| `src/i18n/` | Dictionary index, `I18nProvider`, and one file per locale under `locales/` |
+| `src/core/lawnchair/` | Lawnchair database parser and serializer, branch detection |
+| `src/core/nova/` | Nova Launcher backup parser and serializer |
+| `src/core/samsung/` | Samsung Home Up XML, preview PNG and crypto |
+| `src/core/editor/` | Layout operations: grid resize, drag outcomes, folder resize |
+| `src/core/model/` | Shared layout model, folder grid math, app label heuristics |
+| `src/components/` | Multi-page canvas, pointer drag layer, folder modal, help modal, header and footer |
+| `src/styles/` | Bootstrap dark theme overrides plus `responsive.css` for the three viewport tiers |
+| `src/cli/` | Command-line conversion entry point |
+| `api/` | Serverless handlers used for optional online app-metadata lookup |
+| `public/` | Bundled sample backup, real device icons, PWA manifest |
+| `docs/` | Format reference, database field rules, design notes |
 
-### 落库后必须做的事
+## Supported formats
 
-```bash
-adb shell "am force-stop app.lawnchair.nightly"
-adb shell "am start -n app.lawnchair.nightly/app.lawnchair.LawnchairLauncher"
-```
+| Format | Extension | Read | Write |
+|---|---|---|---|
+| Lawnchair database | `.db` | Yes | Yes |
+| Nova Launcher backup | `.novabackup` | Yes | Yes |
+| Samsung Home Up | `.exml` / `.xml` | Yes | Yes |
 
-不重启 launcher 会用内存里的旧数据，库虽然正确但界面不刷新。
+Lawnchair ships in two community branches that differ in large-folder
+support. The editor detects which one a database came from and refuses to
+write a shape the branch cannot represent:
 
----
+| Branch | Detection | Large folders |
+|---|---|---|
+| Stable | Every folder occupies exactly 1×1 | Not supported |
+| Large-folder (PR #7558) | At least one folder spans more than one cell | 1×1, 2×2 and 3×3 |
 
-## 运行
+Large folders are one `favorites` row with `spanX × spanY` cells; their members
+are separate rows with `container = folderId`. The closed-folder cover is not a
+uniform grid — it draws large icons and reserves the final cell for a 2×2
+preview of the overflow:
+
+| Shape | Large icons | Overflow cell | Visible icons |
+|---|---|---|---|
+| 2×2 | 3 | one 2×2 preview | 3 + 4 = 7 |
+| 3×3 | 8 | one 2×2 preview | 8 + 4 = 12 |
+
+## Database field rules
+
+Writing these fields incorrectly makes Lawnchair reject the database and
+rebuild the home screen from scratch.
+
+| Field | Rule |
+|---|---|
+| `container` | `-100` desktop, `-101` hotseat, `> 0` member of that folder |
+| `itemType` | `0` app, `1` widget, `2` folder |
+| Folder members | `spanX = spanY = 1`, `cellX = cellY = 0`, `rank = 0..n-1` with no gaps |
+| `modified` | **Always 0.** A timestamp makes Lawnchair treat the database as corrupt |
+| Large folder `options` | `1280` (`0x500` = large folder + horizontal scroll) |
+| Database name | `launcher_<rows>_<cols>_<hotseat>.db`, e.g. 4 columns × 6 rows × 4 dock slots = `launcher_6_4_4.db` |
+| Deploy path | `/data/user/0/<package>/databases/` — never `/data/data/`, which is a symlink whose SELinux context makes SQLite fail with `SQLITE_CANTOPEN` |
+
+Restart the launcher after pushing a database; it keeps the layout in memory
+and will otherwise show the old home screen.
+
+## Running
 
 ```bash
 pnpm install
-pnpm run dev --port 8778 --host 127.0.0.1
+pnpm run dev
 ```
-
-打开 http://127.0.0.1:8778/ ，点「Load Primary Backup」选择 `launcher_*.db`。
 
 ```bash
-pnpm run typecheck   # 类型检查
-pnpm run test        # 测试
-pnpm run build       # 生产构建
+pnpm run typecheck   # TypeScript, no emit
+pnpm run test        # Unit tests
+pnpm run build       # Production build
+pnpm run cli --help  # Command-line conversion
 ```
 
----
+Node.js 22 or newer is required. `.nvmrc` pins the major version.
 
-## 从设备取库
+If the development server runs on another machine, bind it explicitly:
 
 ```bash
-adb shell "su -c 'cp /data/user/0/app.lawnchair.nightly/databases/launcher_6_4_4.db /sdcard/lc.db'"
-adb pull /sdcard/lc.db ./launcher_6_4_4.db
+pnpm run dev --host 0.0.0.0 --port 8778
 ```
 
-**必须核对 md5 与设备一致**，仓库里的旧副本不是当前桌面状态。
+On load the editor restores the most recent autosave from IndexedDB, then tries
+`public/launcher_<PROJECT.defaultLawnchairDbGrid>.db`, then falls back to the
+bundled Nova sample.
 
----
+## Internationalization
 
-## 已实现
+Every user-visible string lives in `src/i18n/locales/`. English is the type
+baseline: `src/i18n/types.ts` derives the key shape from it and every other
+locale is checked against that shape with `satisfies`, so a missing or
+mistyped key fails the type check rather than silently rendering a raw key.
 
-- 读 Lawnchair `.db`：解析桌面、文件夹、热座，识别大文件夹 span
-- 多页并排画布，全部页面一次看全
-- 指针拖拽：拖到图标边缘推挤或交换，拖到中心建/并入文件夹，Shift + 拖拽替换，拖到回收区删除
-- 文件夹弹窗：重命名、拆开单元素文件夹、组内排序、预览目标文件夹布局
-- 网格行列实时增减，热座槽位数可调
-- 深色主题（强制，跟随 Bootstrap 5.3 `data-bs-theme="dark"`）
-- IndexedDB 自动保存
+Adding a language takes three steps:
 
----
+1. Add `src/i18n/locales/<code>.ts` that satisfies `Dictionary`.
+2. Register it in `DICTIONARIES` in `src/i18n/index.ts`.
+3. Add `{ code, label }` to `PROJECT.locales` in `src/config/project.ts`.
 
-## 已知缺口（按优先顺序）
+The active locale persists in `localStorage` under `PROJECT.localeStorageKey`
+and `<html lang>` is kept in sync for screen readers.
 
-1. **文件夹 span 缩放未实现**。上游 `intSpan()` 把非 widget 项强制成 `1×1`，导致读出的 2×2 / 3×3 文件夹在画布上显示成 1×1。这是「支不支持大文件夹」的核心，必须先修。
-2. **3+4 / 8+4 封面预览未接到渲染层**。计算函数已在 `src/core/lawnchair/parser.ts` 的 `largeFolderCoverLayout()`，渲染仍用上游 N×N 均分。
-3. **导出 `.db` 未接到界面按钮**。序列化器 `src/core/lawnchair/serializer.ts` 已写好（含 `modified=0`、子项 `rank` 连续、`options=1280`），但界面只有 `.novabackup` 导出。
-4. **稳定版与大文件夹 PR 版自动识别未实现**。能读出 span 与 options，但没做「该分支不支持大文件夹」的拦截提示。
+## Conventions
 
----
+- No hardcoded repository URLs, product names or author credits in components.
+  They come from `src/config/project.ts`.
+- No user-visible English or Chinese literals in components. They come from the
+  dictionaries.
+- Large-folder geometry follows the device rules above; do not substitute a
+  uniform N×N preview.
+- Layout writes always rebuild only the `favorites` table and keep every other
+  table byte-identical.
+- Responsive work is verified at three tiers (≤575px, 576–991px, ≥992px) in a
+  real browser, not by reading CSS.
 
-## 目录
+## License status
 
-```
-src/core/lawnchair/parser.ts        Lawnchair .db 解析（读 favorites 表 → LauncherLayout）
-src/core/lawnchair/serializer.ts    Lawnchair .db 序列化（LauncherLayout → favorites 表）
-src/core/model/types.ts             统一布局模型
-src/core/nova/                      Nova 备份解析与序列化（上游）
-src/core/samsung/                   Samsung Home Up 解析与序列化（上游）
-src/core/editor/layoutOperations.ts 布局操作（拖拽结果、增删页、改网格）
-src/components/PagesView.tsx        多页画布
-src/components/PointerDragLayer.tsx 指针拖拽层
-src/components/FolderModal.tsx      文件夹弹窗
-src/styles/dark-theme.css           强制深色覆盖
-```
+The upstream project `SamLeatherdale/novalaunchereditor` ships no LICENSE file.
+The GitHub REST API reports `license: null` for it, meaning no license has been
+granted. This repository therefore does not claim any open-source license for
+the upstream code it builds on, and `LICENSE` states that plainly instead of
+asserting a license the upstream author never granted.
 
----
+If the upstream project publishes a license later, those portions fall under it
+from that point on. See `LICENSE` for the full statement.
 
-## 上游能力（本项目继承）
+## Upstream capabilities inherited
 
-Nova Launcher（`.novabackup`）与 Samsung One UI Home / Good Lock Home Up（`.exml`）的读取、编辑、双向转换，包括小组件重绑定、工作资料区分、子网格对齐等。详见上游 README。
+Reading, editing and two-way conversion of Nova Launcher backups and Samsung
+One UI Home / Good Lock Home Up backups, including widget rebinding, work
+profile separation, subgrid alignment and folder-grid configuration.

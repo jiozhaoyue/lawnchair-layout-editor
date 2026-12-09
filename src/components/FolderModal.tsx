@@ -1,6 +1,7 @@
 import React, { useRef } from "react";
 import { isAppItemPlaced } from "../core/editor/layoutOperations";
 import type { FolderItem, LayoutItem } from "../core/model/types";
+import { useI18n } from "../i18n/I18nProvider";
 import { IconGraphic } from "./IconGraphic";
 import type { FolderCardBounds, HoverTargetState } from "./PointerDragLayer";
 
@@ -42,6 +43,7 @@ const FolderModal: React.FC<FolderModalProps> = ({
   onBeginPointerDrag,
 }) => {
   const cardRef = useRef<HTMLDivElement | null>(null);
+  const { t } = useI18n();
   const pendingRef = useRef<{
     item: LayoutItem;
     startX: number;
@@ -74,13 +76,15 @@ const FolderModal: React.FC<FolderModalProps> = ({
       >
         <div className="folder-modal-header">
           {readOnly ? (
-            <h5 className="folder-title-readonly mb-0">{folder.title || "Unnamed Folder"}</h5>
+            <h5 className="folder-title-readonly mb-0">
+              {folder.title || t("folder.unnamed")}
+            </h5>
           ) : (
             <input
               type="text"
               className="folder-title-input"
-              aria-label="Folder name"
-              placeholder="Unnamed Folder"
+              aria-label={t("folder.nameAria")}
+              placeholder={t("folder.unnamed")}
               value={folder.title}
               onChange={(e) => onRename?.(folder.id, e.target.value)}
             />
@@ -89,7 +93,7 @@ const FolderModal: React.FC<FolderModalProps> = ({
             type="button"
             className="btn btn-sm btn-outline-light folder-close-btn"
             onClick={onClose}
-            aria-label="Close folder"
+            aria-label={t("folder.close")}
           >
             <i className="fas fa-times" aria-hidden="true" />
           </button>
@@ -98,9 +102,9 @@ const FolderModal: React.FC<FolderModalProps> = ({
         {showSubheader && (
           <div className="folder-modal-subheader">
             {gridModeLabel && (
-              <span className="folder-grid-pill" title="Target folder interior grid">
+              <span className="folder-grid-pill" title={t("folder.gridPillTitle")}>
                 <i className="fas fa-th me-1" aria-hidden="true" />
-                {cols} × {rows} grid
+                {t("folder.gridPill", { cols, rows })}
               </span>
             )}
             {showUnwrapSingle && onUnwrapSingle && (
@@ -111,10 +115,10 @@ const FolderModal: React.FC<FolderModalProps> = ({
                   onUnwrapSingle(folder.id);
                   onClose();
                 }}
-                title="Replace this 1-item folder with the standalone app icon"
+                title={t("folder.unwrapSingleTitle")}
               >
                 <i className="fas fa-compress-arrows-alt me-1" aria-hidden="true" />
-                Unwrap single icon
+                {t("folder.unwrapSingle")}
               </button>
             )}
           </div>
@@ -125,26 +129,26 @@ const FolderModal: React.FC<FolderModalProps> = ({
             <>
               <span>
                 <i className="fas fa-hand-rock me-1" />
-                Drag any icon outside up into Primary
+                {t("folder.hintDragOutside")}
               </span>
               <span>
                 <i className="fas fa-times-circle me-1" />
-                Drop on empty space or press <kbd>Esc</kbd> to cancel
+                {t("folder.hintEscCancel", { key: "Esc" })}
               </span>
             </>
           ) : (
             <>
               <span>
                 <i className="fas fa-pen me-1" />
-                Edit title above
+                {t("folder.hintEditTitle")}
               </span>
               <span>
                 <i className="fas fa-arrows-alt me-1" />
-                Drag inside to reorder
+                {t("folder.hintReorder")}
               </span>
               <span>
                 <i className="fas fa-external-link-alt me-1" />
-                Drag outside onto screen or dock (<kbd>Esc</kbd> to cancel)
+                {t("folder.hintDragToScreen", { key: "Esc" })}
               </span>
             </>
           )}
@@ -163,7 +167,12 @@ const FolderModal: React.FC<FolderModalProps> = ({
               <div key={`folder-page-${pageIdx}`} className="folder-page-section">
                 {totalPages > 1 && (
                   <div className="folder-page-divider">
-                    Folder Page {pageIdx + 1} of {totalPages} ({cols}×{rows})
+                    {t("folder.pageDivider", {
+                      page: pageIdx + 1,
+                      total: totalPages,
+                      cols,
+                      rows,
+                    })}
                   </div>
                 )}
                 <div
@@ -235,16 +244,16 @@ const FolderModal: React.FC<FolderModalProps> = ({
                         }}
                         title={
                           alreadyPlaced
-                            ? `${child.title} (Already on Primary)`
+                            ? `${child.title} (${t("folder.alreadyOnPrimary")})`
                             : child.isWorkProfile
-                              ? `${child.title} (Work Profile)`
+                              ? t("folder.workProfileHint", { name: child.title })
                               : child.title
                         }
                       >
                         <div className="position-relative">
                           <IconGraphic item={child} showWorkBadge />
                           {alreadyPlaced && (
-                            <span className="placed-check-badge" title="Already on Primary">
+                            <span className="placed-check-badge" title={t("folder.alreadyOnPrimary")}>
                               <i className="fas fa-check" aria-hidden="true" />
                             </span>
                           )}

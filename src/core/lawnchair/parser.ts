@@ -27,6 +27,7 @@ import type {
   GridConfig,
   LauncherLayout,
   LayoutItem,
+  LawnchairBranch,
   ScreenModel,
 } from "../model/types";
 import { normalizeActivityName, parseNovaIntent } from "../nova/parser";
@@ -61,6 +62,40 @@ export const FLAG_LARGE_FOLDER = 0x100;
 export const FLAG_LARGE_FOLDER_SCROLL = 0x200;
 export const FLAG_LARGE_FOLDER_SCROLL_HORIZONTAL = 0x400;
 export const FLAG_LARGE_FOLDER_HIDE_SCROLL_BAR = 0x800;
+
+/**
+ * 识别库来自 Lawnchair 的哪个分支。
+ *
+ * 判据（设备实测 + README 记录，两条独立特征）：
+ *  - 存在任意 `itemType=2` 且 `spanX*spanY > 1` 的文件夹 → 大文件夹 PR 版
+ *  - 所有文件夹都是 1×1，且 `options` 均不含 FLAG_LARGE_FOLDER → 稳定版
+ *
+ * 稳定版根本不写大文件夹，所以只要出现跨格文件夹就一定是 PR 版。
+ */
+export function detectLawnchairBranch(rows: LawnchairRow[]): LawnchairBranch {
+  const folders = rows.filter((r) => r.itemType === ITEM_TYPE_FOLDER);
+  const hasLargeSpan = folders.some((r) => r.spanX * r.spanY > 1);
+  const hasLargeFlag = folders.some((r) => (r.options & FLAG_LARGE_FOLDER) !== 0);
+  return hasLargeSpan || hasLargeFlag ? "large-folder" : "stable";
+}
+
+/**
+ * 稳定版不支持大文件夹：请求 2×2 / 3×3 时必须拒绝并说明原因，
+ * 而不是悄悄写成 1×1 让用户以为改成功了。
+ */
+export function assertLargeFolderSupported(
+  branch: LawnchairBranch,
+  spanX: number,
+  spanY: number,
+): { ok: boolean; reason?: string } {
+  if (spanX * spanY <= 1) return { ok: true };
+  if (branch === "large-folder") return { ok: true };
+  return {
+    ok: false,
+    reason:
+      "当前数据库来自 Lawnchair 稳定版，不支持跨格大文件夹。请改用大文件夹 PR 版（PR #7558）的库。",
+  };
+}
 
 /** 从 database 文件名解析网格与热座数：launcher_6_4_4.db → rows=6 cols=4 hotseat=4 */
 export function parseDbFilename(filename: string): {
@@ -205,6 +240,7 @@ export function parseLawnchairDb(
   // 按 container 分组
   const desktopRows = rows.filter((r) => r.container === CONTAINER_DESKTOP);
   const hotseatRows = rows.filter((r) => r.container === CONTAINER_HOTSEAT);
+  const branch = detectLawnchairBranch(rows);
   const childByParent = new Map<number, LawnchairRow[]>();
   for (const r of rows) {
     if (r.container > 0) {
@@ -281,6 +317,8 @@ export function parseLawnchairDb(
     grid,
     screens,
     hotseat,
+    lawnchairBranch: branch,
+    lawnchairDbFilename: filename,
     warnings,
   };
 }

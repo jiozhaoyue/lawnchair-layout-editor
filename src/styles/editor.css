@@ -153,8 +153,10 @@
 @media (max-width: 768px) {
   .screens-strip {
     max-width: calc(100vw - 96px);
-    justify-content: center;
-    overflow-x: hidden;
+    /* 画布比视口宽是设计允许的，必须保持可横向滚动；
+       若改成 hidden 且居中，超宽的首屏会向两侧溢出到 body。 */
+    justify-content: flex-start;
+    overflow-x: auto;
   }
 }
 
@@ -690,9 +692,17 @@
 /* Screen Navigation */
 .screen-nav-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   margin-top: 12px;
+  max-width: 100%;
+  gap: 6px;
+
+  & .btn-group {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
 
   & .btn-group .btn {
     min-width: 36px;

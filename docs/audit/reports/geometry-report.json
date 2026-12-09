@@ -1,0 +1,694 @@
+{
+  "runs": [
+    {
+      "viewport": "phone",
+      "locale": "zh-CN",
+      "tab": "nova",
+      "clicked": true,
+      "ready": true,
+      "scan": {
+        "problems": [],
+        "counts": {
+          "overflow": 0,
+          "beyond": 0,
+          "clipped": 0,
+          "untranslated": 0
+        },
+        "lang": "zh-CN",
+        "tabCount": 4,
+        "folderCount": 4,
+        "handleCount": 4,
+        "docScrollWidth": 390,
+        "clientWidth": 390
+      },
+      "shot": "/home/jiozhaoyue/.zcode/v2/visualizations/aa2d00ffde83bece0da1dd8e38531251411c80c297a34ee664d3062182faad88/audit-v3/phone-zh-CN-nova.png"
+    },
+    {
+      "viewport": "phone",
+      "locale": "zh-CN",
+      "tab": "samsung",
+      "clicked": true,
+      "ready": true,
+      "scan": {
+        "problems": [],
+        "counts": {
+          "overflow": 0,
+          "beyond": 0,
+          "clipped": 0,
+          "untranslated": 0
+        },
+        "lang": "zh-CN",
+        "tabCount": 4,
+        "folderCount": 4,
+        "handleCount": 4,
+        "docScrollWidth": 390,
+        "clientWidth": 390
+      },
+      "shot": "/home/jiozhaoyue/.zcode/v2/visualizations/aa2d00ffde83bece0da1dd8e38531251411c80c297a34ee664d3062182faad88/audit-v3/phone-zh-CN-samsung.png"
+    },
+    {
+      "viewport": "phone",
+      "locale": "zh-CN",
+      "tab": "lawnchair",
+      "clicked": true,
+      "ready": true,
+      "scan": {
+        "problems": [],
+        "counts": {
+          "overflow": 0,
+          "beyond": 0,
+          "clipped": 0,
+          "untranslated": 0
+        },
+        "lang": "zh-CN",
+        "tabCount": 4,
+        "folderCount": 4,
+        "handleCount": 4,
+        "docScrollWidth": 390,
+        "clientWidth": 390
+      },
+      "shot": "/home/jiozhaoyue/.zcode/v2/visualizations/aa2d00ffde83bece0da1dd8e38531251411c80c297a34ee664d3062182faad88/audit-v3/phone-zh-CN-lawnchair.png"
+    },
+    {
+      "viewport": "phone",
+      "locale": "zh-CN",
+      "tab": "save",
+      "clicked": true,
+      "ready": true,
+      "scan": {
+        "problems": [],
+        "counts": {
+          "overflow": 0,
+          "beyond": 0,
+          "clipped": 0,
+          "untranslated": 0
+        },
+        "lang": "zh-CN",
+        "tabCount": 4,
+        "folderCount": 4,
+        "handleCount": 4,
+        "docScrollWidth": 390,
+        "clientWidth": 390
+      },
+      "shot": "/home/jiozhaoyue/.zcode/v2/visualizations/aa2d00ffde83bece0da1dd8e38531251411c80c297a34ee664d3062182faad88/audit-v3/phone-zh-CN-save.png"
+    },
+    {
+      "viewport": "phone",
+      "locale": "zh-CN",
+      "tab": "folder-modal",
+      "clicked": true,
+      "ready": true,
+      "scan": {
+        "problems": [],
+        "counts": {
+          "overflow": 0,
+          "beyond": 0,
+          "clipped": 0,
+          "untranslated": 0
+        },
+        "lang": "zh-CN",
+        "tabCount": 4,
+        "folderCount": 4,
+        "handleCount": 4,
+        "docScrollWidth": 390,
+        "clientWidth": 390
+      },
+      "shot": "/home/jiozhaoyue/.zcode/v2/visualizations/aa2d00ffde83bece0da1dd8e38531251411c80c297a34ee664d3062182faad88/audit-v3/phone-zh-CN-folder-modal.png"
+    },
+    {
+      "viewport": "phone",
+      "locale": "en",
+      "tab": "nova",
+      "clicked": true,
+      "ready": true,
+      "scan": {
+        "problems": [],
+        "counts": {
+          "overflow": 0,
+          "beyond": 0,
+          "clipped": 0,
+          "untranslated": 0
+        },
+        "lang": "en",
+        "tabCount": 4,
+        "folderCount": 4,
+        "handleCount": 4,
+        "docScrollWidth": 390,
+        "clientWidth": 390
+      },
+      "shot": "/home/jiozhaoyue/.zcode/v2/visualizations/aa2d00ffde83bece0da1dd8e38531251411c80c297a34ee664d3062182faad88/audit-v3/phone-en-nova.png"
+    },
+    {
+      "viewport": "phone",
+      "locale": "en",
+      "tab": "samsung",
+      "clicked": true,
+      "ready": true,
+      "scan": {
+        "problems": [],
+        "counts": {
+          "overflow": 0,
+          "beyond": 0,
+          "clipped": 0,
+          "untranslated": 0
+        },
+        "lang": "en",
+        "tabCount": 4,
+        "folderCount": 4,
+        "handleCount": 4,
+        "docScrollWidth": 390,
+        "clientWidth": 390
+      },
+      "shot": "/home/jiozhaoyue/.zcode/v2/visualizations/aa2d00ffde83bece0da1dd8e38531251411c80c297a34ee664d3062182faad88/audit-v3/phone-en-samsung.png"
+    },
+    {
+      "viewport": "phone",
+      "locale": "en",
+      "tab": "lawnchair",
+      "clicked": true,
+      "ready": true,
+      "scan": {
+        "problems": [],
+        "counts": {
+          "overflow": 0,
+          "beyond": 0,
+          "clipped": 0,
+          "untranslated": 0
+        },
+        "lang": "en",
+        "tabCount": 4,
+        "folderCount": 4,
+        "handleCount": 4,
+        "docScrollWidth": 390,
+        "clientWidth": 390
+      },
+      "shot": "/home/jiozhaoyue/.zcode/v2/visualizations/aa2d00ffde83bece0da1dd8e38531251411c80c297a34ee664d3062182faad88/audit-v3/phone-en-lawnchair.png"
+    },
+    {
+      "viewport": "phone",
+      "locale": "en",
+      "tab": "save",
+      "clicked": true,
+      "ready": true,
+      "scan": {
+        "problems": [],
+        "counts": {
+          "overflow": 0,
+          "beyond": 0,
+          "clipped": 0,
+          "untranslated": 0
+        },
+        "lang": "en",
+        "tabCount": 4,
+        "folderCount": 4,
+        "handleCount": 4,
+        "docScrollWidth": 390,
+        "clientWidth": 390
+      },
+      "shot": "/home/jiozhaoyue/.zcode/v2/visualizations/aa2d00ffde83bece0da1dd8e38531251411c80c297a34ee664d3062182faad88/audit-v3/phone-en-save.png"
+    },
+    {
+      "viewport": "phone",
+      "locale": "en",
+      "tab": "folder-modal",
+      "clicked": true,
+      "ready": true,
+      "scan": {
+        "problems": [],
+        "counts": {
+          "overflow": 0,
+          "beyond": 0,
+          "clipped": 0,
+          "untranslated": 0
+        },
+        "lang": "en",
+        "tabCount": 4,
+        "folderCount": 4,
+        "handleCount": 4,
+        "docScrollWidth": 390,
+        "clientWidth": 390
+      },
+      "shot": "/home/jiozhaoyue/.zcode/v2/visualizations/aa2d00ffde83bece0da1dd8e38531251411c80c297a34ee664d3062182faad88/audit-v3/phone-en-folder-modal.png"
+    },
+    {
+      "viewport": "tablet",
+      "locale": "zh-CN",
+      "tab": "nova",
+      "clicked": true,
+      "ready": true,
+      "scan": {
+        "problems": [],
+        "counts": {
+          "overflow": 0,
+          "beyond": 0,
+          "clipped": 0,
+          "untranslated": 0
+        },
+        "lang": "zh-CN",
+        "tabCount": 4,
+        "folderCount": 4,
+        "handleCount": 4,
+        "docScrollWidth": 768,
+        "clientWidth": 768
+      },
+      "shot": "/home/jiozhaoyue/.zcode/v2/visualizations/aa2d00ffde83bece0da1dd8e38531251411c80c297a34ee664d3062182faad88/audit-v3/tablet-zh-CN-nova.png"
+    },
+    {
+      "viewport": "tablet",
+      "locale": "zh-CN",
+      "tab": "samsung",
+      "clicked": true,
+      "ready": true,
+      "scan": {
+        "problems": [],
+        "counts": {
+          "overflow": 0,
+          "beyond": 0,
+          "clipped": 0,
+          "untranslated": 0
+        },
+        "lang": "zh-CN",
+        "tabCount": 4,
+        "folderCount": 4,
+        "handleCount": 4,
+        "docScrollWidth": 768,
+        "clientWidth": 768
+      },
+      "shot": "/home/jiozhaoyue/.zcode/v2/visualizations/aa2d00ffde83bece0da1dd8e38531251411c80c297a34ee664d3062182faad88/audit-v3/tablet-zh-CN-samsung.png"
+    },
+    {
+      "viewport": "tablet",
+      "locale": "zh-CN",
+      "tab": "lawnchair",
+      "clicked": true,
+      "ready": true,
+      "scan": {
+        "problems": [],
+        "counts": {
+          "overflow": 0,
+          "beyond": 0,
+          "clipped": 0,
+          "untranslated": 0
+        },
+        "lang": "zh-CN",
+        "tabCount": 4,
+        "folderCount": 4,
+        "handleCount": 4,
+        "docScrollWidth": 768,
+        "clientWidth": 768
+      },
+      "shot": "/home/jiozhaoyue/.zcode/v2/visualizations/aa2d00ffde83bece0da1dd8e38531251411c80c297a34ee664d3062182faad88/audit-v3/tablet-zh-CN-lawnchair.png"
+    },
+    {
+      "viewport": "tablet",
+      "locale": "zh-CN",
+      "tab": "save",
+      "clicked": true,
+      "ready": true,
+      "scan": {
+        "problems": [],
+        "counts": {
+          "overflow": 0,
+          "beyond": 0,
+          "clipped": 0,
+          "untranslated": 0
+        },
+        "lang": "zh-CN",
+        "tabCount": 4,
+        "folderCount": 4,
+        "handleCount": 4,
+        "docScrollWidth": 768,
+        "clientWidth": 768
+      },
+      "shot": "/home/jiozhaoyue/.zcode/v2/visualizations/aa2d00ffde83bece0da1dd8e38531251411c80c297a34ee664d3062182faad88/audit-v3/tablet-zh-CN-save.png"
+    },
+    {
+      "viewport": "tablet",
+      "locale": "zh-CN",
+      "tab": "folder-modal",
+      "clicked": true,
+      "ready": true,
+      "scan": {
+        "problems": [],
+        "counts": {
+          "overflow": 0,
+          "beyond": 0,
+          "clipped": 0,
+          "untranslated": 0
+        },
+        "lang": "zh-CN",
+        "tabCount": 4,
+        "folderCount": 4,
+        "handleCount": 4,
+        "docScrollWidth": 768,
+        "clientWidth": 768
+      },
+      "shot": "/home/jiozhaoyue/.zcode/v2/visualizations/aa2d00ffde83bece0da1dd8e38531251411c80c297a34ee664d3062182faad88/audit-v3/tablet-zh-CN-folder-modal.png"
+    },
+    {
+      "viewport": "tablet",
+      "locale": "en",
+      "tab": "nova",
+      "clicked": true,
+      "ready": true,
+      "scan": {
+        "problems": [],
+        "counts": {
+          "overflow": 0,
+          "beyond": 0,
+          "clipped": 0,
+          "untranslated": 0
+        },
+        "lang": "en",
+        "tabCount": 4,
+        "folderCount": 4,
+        "handleCount": 4,
+        "docScrollWidth": 768,
+        "clientWidth": 768
+      },
+      "shot": "/home/jiozhaoyue/.zcode/v2/visualizations/aa2d00ffde83bece0da1dd8e38531251411c80c297a34ee664d3062182faad88/audit-v3/tablet-en-nova.png"
+    },
+    {
+      "viewport": "tablet",
+      "locale": "en",
+      "tab": "samsung",
+      "clicked": true,
+      "ready": true,
+      "scan": {
+        "problems": [],
+        "counts": {
+          "overflow": 0,
+          "beyond": 0,
+          "clipped": 0,
+          "untranslated": 0
+        },
+        "lang": "en",
+        "tabCount": 4,
+        "folderCount": 4,
+        "handleCount": 4,
+        "docScrollWidth": 768,
+        "clientWidth": 768
+      },
+      "shot": "/home/jiozhaoyue/.zcode/v2/visualizations/aa2d00ffde83bece0da1dd8e38531251411c80c297a34ee664d3062182faad88/audit-v3/tablet-en-samsung.png"
+    },
+    {
+      "viewport": "tablet",
+      "locale": "en",
+      "tab": "lawnchair",
+      "clicked": true,
+      "ready": true,
+      "scan": {
+        "problems": [],
+        "counts": {
+          "overflow": 0,
+          "beyond": 0,
+          "clipped": 0,
+          "untranslated": 0
+        },
+        "lang": "en",
+        "tabCount": 4,
+        "folderCount": 4,
+        "handleCount": 4,
+        "docScrollWidth": 768,
+        "clientWidth": 768
+      },
+      "shot": "/home/jiozhaoyue/.zcode/v2/visualizations/aa2d00ffde83bece0da1dd8e38531251411c80c297a34ee664d3062182faad88/audit-v3/tablet-en-lawnchair.png"
+    },
+    {
+      "viewport": "tablet",
+      "locale": "en",
+      "tab": "save",
+      "clicked": true,
+      "ready": true,
+      "scan": {
+        "problems": [],
+        "counts": {
+          "overflow": 0,
+          "beyond": 0,
+          "clipped": 0,
+          "untranslated": 0
+        },
+        "lang": "en",
+        "tabCount": 4,
+        "folderCount": 4,
+        "handleCount": 4,
+        "docScrollWidth": 768,
+        "clientWidth": 768
+      },
+      "shot": "/home/jiozhaoyue/.zcode/v2/visualizations/aa2d00ffde83bece0da1dd8e38531251411c80c297a34ee664d3062182faad88/audit-v3/tablet-en-save.png"
+    },
+    {
+      "viewport": "tablet",
+      "locale": "en",
+      "tab": "folder-modal",
+      "clicked": true,
+      "ready": true,
+      "scan": {
+        "problems": [],
+        "counts": {
+          "overflow": 0,
+          "beyond": 0,
+          "clipped": 0,
+          "untranslated": 0
+        },
+        "lang": "en",
+        "tabCount": 4,
+        "folderCount": 4,
+        "handleCount": 4,
+        "docScrollWidth": 768,
+        "clientWidth": 768
+      },
+      "shot": "/home/jiozhaoyue/.zcode/v2/visualizations/aa2d00ffde83bece0da1dd8e38531251411c80c297a34ee664d3062182faad88/audit-v3/tablet-en-folder-modal.png"
+    },
+    {
+      "viewport": "desktop",
+      "locale": "zh-CN",
+      "tab": "nova",
+      "clicked": true,
+      "ready": true,
+      "scan": {
+        "problems": [],
+        "counts": {
+          "overflow": 0,
+          "beyond": 0,
+          "clipped": 0,
+          "untranslated": 0
+        },
+        "lang": "zh-CN",
+        "tabCount": 4,
+        "folderCount": 45,
+        "handleCount": 45,
+        "docScrollWidth": 1600,
+        "clientWidth": 1600
+      },
+      "shot": "/home/jiozhaoyue/.zcode/v2/visualizations/aa2d00ffde83bece0da1dd8e38531251411c80c297a34ee664d3062182faad88/audit-v3/desktop-zh-CN-nova.png"
+    },
+    {
+      "viewport": "desktop",
+      "locale": "zh-CN",
+      "tab": "samsung",
+      "clicked": true,
+      "ready": true,
+      "scan": {
+        "problems": [],
+        "counts": {
+          "overflow": 0,
+          "beyond": 0,
+          "clipped": 0,
+          "untranslated": 0
+        },
+        "lang": "zh-CN",
+        "tabCount": 4,
+        "folderCount": 45,
+        "handleCount": 45,
+        "docScrollWidth": 1600,
+        "clientWidth": 1600
+      },
+      "shot": "/home/jiozhaoyue/.zcode/v2/visualizations/aa2d00ffde83bece0da1dd8e38531251411c80c297a34ee664d3062182faad88/audit-v3/desktop-zh-CN-samsung.png"
+    },
+    {
+      "viewport": "desktop",
+      "locale": "zh-CN",
+      "tab": "lawnchair",
+      "clicked": true,
+      "ready": true,
+      "scan": {
+        "problems": [],
+        "counts": {
+          "overflow": 0,
+          "beyond": 0,
+          "clipped": 0,
+          "untranslated": 0
+        },
+        "lang": "zh-CN",
+        "tabCount": 4,
+        "folderCount": 45,
+        "handleCount": 45,
+        "docScrollWidth": 1600,
+        "clientWidth": 1600
+      },
+      "shot": "/home/jiozhaoyue/.zcode/v2/visualizations/aa2d00ffde83bece0da1dd8e38531251411c80c297a34ee664d3062182faad88/audit-v3/desktop-zh-CN-lawnchair.png"
+    },
+    {
+      "viewport": "desktop",
+      "locale": "zh-CN",
+      "tab": "save",
+      "clicked": true,
+      "ready": true,
+      "scan": {
+        "problems": [],
+        "counts": {
+          "overflow": 0,
+          "beyond": 0,
+          "clipped": 0,
+          "untranslated": 0
+        },
+        "lang": "zh-CN",
+        "tabCount": 4,
+        "folderCount": 45,
+        "handleCount": 45,
+        "docScrollWidth": 1600,
+        "clientWidth": 1600
+      },
+      "shot": "/home/jiozhaoyue/.zcode/v2/visualizations/aa2d00ffde83bece0da1dd8e38531251411c80c297a34ee664d3062182faad88/audit-v3/desktop-zh-CN-save.png"
+    },
+    {
+      "viewport": "desktop",
+      "locale": "zh-CN",
+      "tab": "folder-modal",
+      "clicked": true,
+      "ready": true,
+      "scan": {
+        "problems": [],
+        "counts": {
+          "overflow": 0,
+          "beyond": 0,
+          "clipped": 0,
+          "untranslated": 0
+        },
+        "lang": "zh-CN",
+        "tabCount": 4,
+        "folderCount": 45,
+        "handleCount": 45,
+        "docScrollWidth": 1600,
+        "clientWidth": 1600
+      },
+      "shot": "/home/jiozhaoyue/.zcode/v2/visualizations/aa2d00ffde83bece0da1dd8e38531251411c80c297a34ee664d3062182faad88/audit-v3/desktop-zh-CN-folder-modal.png"
+    },
+    {
+      "viewport": "desktop",
+      "locale": "en",
+      "tab": "nova",
+      "clicked": true,
+      "ready": true,
+      "scan": {
+        "problems": [],
+        "counts": {
+          "overflow": 0,
+          "beyond": 0,
+          "clipped": 0,
+          "untranslated": 0
+        },
+        "lang": "en",
+        "tabCount": 4,
+        "folderCount": 45,
+        "handleCount": 45,
+        "docScrollWidth": 1600,
+        "clientWidth": 1600
+      },
+      "shot": "/home/jiozhaoyue/.zcode/v2/visualizations/aa2d00ffde83bece0da1dd8e38531251411c80c297a34ee664d3062182faad88/audit-v3/desktop-en-nova.png"
+    },
+    {
+      "viewport": "desktop",
+      "locale": "en",
+      "tab": "samsung",
+      "clicked": true,
+      "ready": true,
+      "scan": {
+        "problems": [],
+        "counts": {
+          "overflow": 0,
+          "beyond": 0,
+          "clipped": 0,
+          "untranslated": 0
+        },
+        "lang": "en",
+        "tabCount": 4,
+        "folderCount": 45,
+        "handleCount": 45,
+        "docScrollWidth": 1600,
+        "clientWidth": 1600
+      },
+      "shot": "/home/jiozhaoyue/.zcode/v2/visualizations/aa2d00ffde83bece0da1dd8e38531251411c80c297a34ee664d3062182faad88/audit-v3/desktop-en-samsung.png"
+    },
+    {
+      "viewport": "desktop",
+      "locale": "en",
+      "tab": "lawnchair",
+      "clicked": true,
+      "ready": true,
+      "scan": {
+        "problems": [],
+        "counts": {
+          "overflow": 0,
+          "beyond": 0,
+          "clipped": 0,
+          "untranslated": 0
+        },
+        "lang": "en",
+        "tabCount": 4,
+        "folderCount": 45,
+        "handleCount": 45,
+        "docScrollWidth": 1600,
+        "clientWidth": 1600
+      },
+      "shot": "/home/jiozhaoyue/.zcode/v2/visualizations/aa2d00ffde83bece0da1dd8e38531251411c80c297a34ee664d3062182faad88/audit-v3/desktop-en-lawnchair.png"
+    },
+    {
+      "viewport": "desktop",
+      "locale": "en",
+      "tab": "save",
+      "clicked": true,
+      "ready": true,
+      "scan": {
+        "problems": [],
+        "counts": {
+          "overflow": 0,
+          "beyond": 0,
+          "clipped": 0,
+          "untranslated": 0
+        },
+        "lang": "en",
+        "tabCount": 4,
+        "folderCount": 45,
+        "handleCount": 45,
+        "docScrollWidth": 1600,
+        "clientWidth": 1600
+      },
+      "shot": "/home/jiozhaoyue/.zcode/v2/visualizations/aa2d00ffde83bece0da1dd8e38531251411c80c297a34ee664d3062182faad88/audit-v3/desktop-en-save.png"
+    },
+    {
+      "viewport": "desktop",
+      "locale": "en",
+      "tab": "folder-modal",
+      "clicked": true,
+      "ready": true,
+      "scan": {
+        "problems": [],
+        "counts": {
+          "overflow": 0,
+          "beyond": 0,
+          "clipped": 0,
+          "untranslated": 0
+        },
+        "lang": "en",
+        "tabCount": 4,
+        "folderCount": 45,
+        "handleCount": 45,
+        "docScrollWidth": 1600,
+        "clientWidth": 1600
+      },
+      "shot": "/home/jiozhaoyue/.zcode/v2/visualizations/aa2d00ffde83bece0da1dd8e38531251411c80c297a34ee664d3062182faad88/audit-v3/desktop-en-folder-modal.png"
+    }
+  ]
+}

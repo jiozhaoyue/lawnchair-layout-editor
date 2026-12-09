@@ -9,6 +9,7 @@ import type {
   FolderItem,
   InstalledAppSummary,
   LauncherLayout,
+  LawnchairBranch,
   LayoutItem,
   ScreenModel,
 } from "../model/types";
@@ -404,6 +405,86 @@ export function renameFolder(
   updateList(next.hotseat);
   syncHotseatToDockPages(next);
   return next;
+}
+
+/**
+ * 把桌面上的文件夹从当前尺寸改成 `spanX × spanY`。
+ *
+ * 校验顺序（任一不通过即原样返回 source，不产生半成品布局）：
+ *  1. 目标 span 必须落在 1..{@link FOLDER_MAX_SPAN} 且为整数
+ *  2. 目标区域必须完整落在当前网格内
+ *  3. 目标区域不得与同页其他项重叠（文件夹自身占位被排除）
+ *  4. 稳定版 Lawnchair 不支持跨格大文件夹
+ *
+ * 成功时返回新布局，文件夹的 `placement.spanX/spanY` 更新，子项顺序与内容不变。
+ */
+export const FOLDER_MAX_SPAN = 3;
+
+export interface ResizeFolderResult {
+  layout: LauncherLayout;
+  ok: boolean;
+  reason?: string;
+}
+
+export function resizeFolder(
+  source: LauncherLayout,
+  folderId: string,
+  spanX: number,
+  spanY: number,
+  branch?: LawnchairBranch,
+): ResizeFolderResult {
+  const targetX = Math.round(spanX);
+  const targetY = Math.round(spanY);
+
+  if (targetX < 1 || targetY < 1 || targetX > FOLDER_MAX_SPAN || targetY > FOLDER_MAX_SPAN) {
+    return {
+      layout: source,
+      ok: false,
+      reason: `文件夹尺寸必须在 1×1 到 ${FOLDER_MAX_SPAN}×${FOLDER_MAX_SPAN} 之间。`,
+    };
+  }
+
+  if (targetX * targetY > 1 && branch === "stable") {
+    return {
+      layout: source,
+      ok: false,
+      reason:
+        "当前数据库来自 Lawnchair 稳定版，不支持跨格大文件夹。请改用大文件夹 PR 版（PR #7558）的库。",
+    };
+  }
+
+  const next = cloneLayout(source);
+  const { cols, rows } = next.grid;
+
+  for (const screen of next.screens) {
+    const folder = screen.items.find((it) => it.id === folderId && it.kind === "folder");
+    if (!folder) continue;
+
+    const x = Math.round(folder.placement.cellX);
+    const y = Math.round(folder.placement.cellY);
+
+    if (x < 0 || y < 0 || x + targetX > cols || y + targetY > rows) {
+      return {
+        layout: source,
+        ok: false,
+        reason: `放不下 ${targetX}×${targetY}：会超出 ${cols}×${rows} 网格边界。`,
+      };
+    }
+
+    const others = screen.items.filter((it) => it.id !== folderId);
+    if (!isRegionFree(others, x, y, targetX, targetY, cols, rows)) {
+      return {
+        layout: source,
+        ok: false,
+        reason: `放不下 ${targetX}×${targetY}：该区域已有其他项目占用。`,
+      };
+    }
+
+    folder.placement = { ...folder.placement, spanX: targetX, spanY: targetY };
+    return { layout: next, ok: true };
+  }
+
+  return { layout: source, ok: false, reason: "找不到该文件夹。" };
 }
 
 interface ExtractedItem {

@@ -2,6 +2,7 @@ import React, { CSSProperties, useEffect, useMemo, useRef, useState } from "reac
 import {
   DOCK_MAX_COLS,
   DOCK_MIN_COLS,
+  FOLDER_MAX_SPAN,
   GRID_MAX_COLS,
   GRID_MAX_ROWS,
   GRID_MIN_COLS,
@@ -11,6 +12,7 @@ import {
   type GridEdge,
 } from "../core/editor/layoutOperations";
 import { classifyAppPackage, type AppSourceCategory } from "../core/model/appLabels";
+import { useI18n } from "../i18n/I18nProvider";
 import type { EffectiveFolderDisplayConfig } from "../core/model/folderGrids";
 import type {
   FolderItem,
@@ -140,25 +142,11 @@ const FolderCover: React.FC<{
 
 type ExclusiveCatalogFilter = "all" | AppSourceCategory;
 
-const APP_CATEGORY_TABS: { key: ExclusiveCatalogFilter; label: string; tooltip: string }[] = [
-  { key: "all", label: "All", tooltip: "Show all installed apps in this backup" },
-  { key: "user", label: "User", tooltip: "Third-party apps" },
-  {
-    key: "google",
-    label: "Google",
-    tooltip: "Google apps & services (com.google.*, Chrome, Play Store)",
-  },
-  {
-    key: "samsung",
-    label: "Samsung",
-    tooltip: "Samsung system & Galaxy Store apps (com.samsung.*, com.sec.*)",
-  },
-  {
-    key: "system",
-    label: "System",
-    tooltip: "Core Android packages (com.android.*)",
-  },
-];
+/**
+ * 分类页签的标签与提示由 i18n 提供，键名与分类 key 一一对应，
+ * 组件内不再持有任何界面文案。
+ */
+const APP_CATEGORY_KEYS: ExclusiveCatalogFilter[] = ["all", "user", "google", "samsung", "system"];
 
 interface PagesViewProps {
   layout: LauncherLayout;
@@ -183,6 +171,8 @@ interface PagesViewProps {
   onAddScreen?: () => void;
   onRemoveScreen?: (screenRank: number) => void;
   onRenameFolder?: (folderId: string, newTitle: string) => void;
+  /** 拖动文件夹右下角把手改尺寸；由布局层校验边界、重叠与分支支持 */
+  onResizeFolder?: (folderId: string, spanX: number, spanY: number) => void;
 }
 
 function catalogAppToDraggableItem(app: InstalledAppSummary, index: number): LayoutItem {
@@ -264,12 +254,79 @@ function attachDragThreshold(
   window.addEventListener("pointercancel", cleanup);
 }
 
+/**
+ * 文件夹尺寸调整把手 —— 拖右下角改文件夹占格。
+ *
+ * 只在可编辑画布且当前项是文件夹时渲染。指针移动量按单格尺寸换算成行列数，
+ * 松手时回调目标尺寸；具体合法性（边界、重叠、分支支持）由布局层校验。
+ */
+const FolderResizeHandle: React.FC<{
+  spanX: number;
+  spanY: number;
+  metrics: GridMetrics;
+  onCommit: (spanX: number, spanY: number) => void;
+}> = ({ spanX, spanY, metrics, onCommit }) => {
+  const { t } = useI18n();
+  const [preview, setPreview] = useState<{ x: number; y: number } | null>(null);
+  const startRef = useRef<{ x: number; y: number; spanX: number; spanY: number } | null>(null);
+
+  const handlePointerDown = (event: React.PointerEvent<HTMLSpanElement>): void => {
+    event.stopPropagation();
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    startRef.current = { x: event.clientX, y: event.clientY, spanX, spanY };
+    setPreview({ x: spanX, y: spanY });
+  };
+
+  const handlePointerMove = (event: React.PointerEvent<HTMLSpanElement>): void => {
+    const start = startRef.current;
+    if (!start) return;
+    event.stopPropagation();
+    const dx = Math.round((event.clientX - start.x) / metrics.cellW);
+    const dy = Math.round((event.clientY - start.y) / metrics.cellH);
+    setPreview({
+      x: Math.max(1, Math.min(FOLDER_MAX_SPAN, start.spanX + dx)),
+      y: Math.max(1, Math.min(FOLDER_MAX_SPAN, start.spanY + dy)),
+    });
+  };
+
+  const finish = (event: React.PointerEvent<HTMLSpanElement>): void => {
+    const start = startRef.current;
+    if (!start) return;
+    event.stopPropagation();
+    event.currentTarget.releasePointerCapture?.(event.pointerId);
+    const finalSpan = preview ?? { x: start.spanX, y: start.spanY };
+    startRef.current = null;
+    setPreview(null);
+    if (finalSpan.x !== start.spanX || finalSpan.y !== start.spanY) {
+      onCommit(finalSpan.x, finalSpan.y);
+    }
+  };
+
+  return (
+    <span
+      className="folder-resize-handle"
+      role="button"
+      tabIndex={0}
+      aria-label={t("folder.resizeHandle")}
+      title={`${preview?.x ?? spanX}×${preview?.y ?? spanY}`}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={finish}
+      onPointerCancel={finish}
+    >
+      <i className="fas fa-up-right-and-down-left-from-center" aria-hidden="true" />
+    </span>
+  );
+};
+
 const GridAppItem: React.FC<{
   item: LayoutItem;
   origin: "primary" | "donor";
   folderPreviewCols: 2 | 3 | 4 | 5;
   isBeingDragged?: boolean;
   alreadyPlaced?: boolean;
+  editable?: boolean;
   onBeginDrag: (
     origin: "primary" | "donor",
     item: LayoutItem,
@@ -278,6 +335,7 @@ const GridAppItem: React.FC<{
     shiftKey: boolean,
   ) => void;
   onOpenFolder: (folderId: string) => void;
+  onResizeFolder?: (folderId: string, spanX: number, spanY: number) => void;
   metrics: GridMetrics;
 }> = ({
   item,
@@ -285,10 +343,13 @@ const GridAppItem: React.FC<{
   folderPreviewCols,
   isBeingDragged = false,
   alreadyPlaced = false,
+  editable = false,
   onBeginDrag,
   onOpenFolder,
+  onResizeFolder,
   metrics,
 }) => {
+  const { t } = useI18n();
   const classes = ["grid-app"];
   if (item.kind === "widget") classes.push("grid-widget");
   if (item.kind === "folder") classes.push("grid-folder");
@@ -307,13 +368,20 @@ const GridAppItem: React.FC<{
   const label = item.kind === "launcherAction" ? "" : item.title;
   const baseTip =
     item.kind === "folder"
-      ? `${item.title || "Unnamed Folder"} (${item.children.length} items — click to open)`
+      ? t("folder.openHint", {
+          name: item.title || t("folder.unnamed"),
+          count: item.children.length,
+        })
       : isWidget
-        ? `${label} (${item.placement.spanX}×${item.placement.spanY} widget)`
+        ? t("folder.widgetHint", {
+            name: label,
+            cols: item.placement.spanX,
+            rows: item.placement.spanY,
+          })
         : item.isWorkProfile
-          ? `${label} (Work Profile)`
+          ? t("folder.workProfileHint", { name: label })
           : label;
-  const tooltip = alreadyPlaced ? `${baseTip} — Already on Primary` : baseTip;
+  const tooltip = alreadyPlaced ? `${baseTip} — ${t("folder.alreadyOnPrimary")}` : baseTip;
   const maxMini = folderPreviewCols * folderPreviewCols;
 
   return (
@@ -339,9 +407,17 @@ const GridAppItem: React.FC<{
             fallbackPreviewCols={folderPreviewCols}
           />
           {alreadyPlaced && (
-            <span className="placed-check-badge" title="All apps already on Primary">
+            <span className="placed-check-badge" title={t("folder.allAppsOnPrimary")}>
               <i className="fas fa-check" aria-hidden="true" />
             </span>
+          )}
+          {editable && onResizeFolder && origin === "primary" && (
+            <FolderResizeHandle
+              spanX={Math.round(item.placement.spanX)}
+              spanY={Math.round(item.placement.spanY)}
+              metrics={metrics}
+              onCommit={(sx, sy) => onResizeFolder(item.id, sx, sy)}
+            />
           )}
         </div>
       ) : isWidget ? (
@@ -356,7 +432,7 @@ const GridAppItem: React.FC<{
         <div className="position-relative">
           <IconGraphic item={item} showWorkBadge />
           {alreadyPlaced && (
-            <span className="placed-check-badge" title="Already on Primary">
+            <span className="placed-check-badge" title={t("folder.alreadyOnPrimary")}>
               <i className="fas fa-check" aria-hidden="true" />
             </span>
           )}
@@ -395,6 +471,7 @@ const ScreenCanvas: React.FC<{
   ) => void;
   onOpenFolder: (folderId: string) => void;
   onRemoveScreen?: (screenRank: number) => void;
+  onResizeFolder?: (folderId: string, spanX: number, spanY: number) => void;
   metrics: GridMetrics;
 }> = ({
   screen,
@@ -412,8 +489,10 @@ const ScreenCanvas: React.FC<{
   onBeginDrag,
   onOpenFolder,
   onRemoveScreen,
+  onResizeFolder,
   metrics,
 }) => {
+  const { t } = useI18n();
   const cellMetaMap = useMemo(() => {
     const map = new Map<string, CellOccupantMeta>();
     for (const item of screen.items) {
@@ -547,7 +626,7 @@ const ScreenCanvas: React.FC<{
         <span>
           Page {pageNumber}
           {isDefault && (
-            <span className="screen-home-badge" title="Default Home Screen">
+            <span className="screen-home-badge" title={t("page.defaultHomeScreen")}>
               Home
             </span>
           )}
@@ -557,7 +636,7 @@ const ScreenCanvas: React.FC<{
             type="button"
             className="screen-delete-btn"
             onClick={() => onRemoveScreen(screen.rank)}
-            title="Remove empty page"
+            title={t("page.removeEmpty")}
           >
             <i className="fas fa-trash-alt me-1" aria-hidden="true" />
             Remove
@@ -583,8 +662,10 @@ const ScreenCanvas: React.FC<{
                 folderPreviewCols={folderPreviewCols}
                 isBeingDragged={dragSession?.origin === origin && dragSession.item.id === item.id}
                 alreadyPlaced={!editable && isItemAlreadyInPrimary(item, placedPrimaryKeys)}
+                editable={editable}
                 onBeginDrag={onBeginDrag}
                 onOpenFolder={onOpenFolder}
+                onResizeFolder={onResizeFolder}
                 metrics={metrics}
               />
             ))}
@@ -611,7 +692,9 @@ const PagesView: React.FC<PagesViewProps> = ({
   onAddScreen,
   onRemoveScreen,
   onRenameFolder,
+  onResizeFolder,
 }) => {
+  const { t } = useI18n();
   const origin: "primary" | "donor" = editable ? "primary" : "donor";
   // 格子尺寸从布局网格推导，与真机像素级对齐（不写死）
   const metrics = useMemo(
@@ -743,25 +826,26 @@ const PagesView: React.FC<PagesViewProps> = ({
             data-drop-zone="trash"
           >
             <i className="fas fa-trash-alt me-2" />
-            Drop here to remove &ldquo;{dragSession.item.title || dragSession.item.kind}&rdquo; from
-            Home
+            {t("page.dropToRemove", {
+              name: dragSession.item.title || dragSession.item.kind,
+            })}
           </div>
         ) : (
           <div className="editor-gesture-hint">
             <span>
               <i className="fas fa-arrows-alt me-1" />
-              Drag to icon edges to push or swap
+              {t("page.dragToEdge")}
             </span>
             <span>
               <i className="fas fa-folder-plus me-1" />
-              Drop on an icon&rsquo;s center for a folder
+              {t("page.dropCenterFolder")}
             </span>
             <span>
-              <kbd>Shift</kbd> + Drop to replace an item
+              {t("page.shiftDropHint", { key: "Shift" })}
             </span>
             <span>
               <i className="fas fa-folder-open me-1" />
-              Click any folder to open or edit
+              {t("page.clickFolderToOpen")}
             </span>
           </div>
         )
@@ -791,8 +875,8 @@ const PagesView: React.FC<PagesViewProps> = ({
               className="edge-btn"
               disabled={!canShrinkRows}
               onClick={() => onResizeGrid("top", -1)}
-              title="Remove top row"
-              aria-label="Remove top row"
+              title={t("gridControls.removeRowTop")}
+              aria-label={t("gridControls.removeRowTop")}
             >
               <i className="fas fa-minus" aria-hidden="true" />
             </button>
@@ -802,8 +886,8 @@ const PagesView: React.FC<PagesViewProps> = ({
               className="edge-btn"
               disabled={!canExpandRows}
               onClick={() => onResizeGrid("top", 1)}
-              title="Add row at top"
-              aria-label="Add row at top"
+              title={t("gridControls.addRowTop")}
+              aria-label={t("gridControls.addRowTop")}
             >
               <i className="fas fa-plus" aria-hidden="true" />
             </button>
@@ -819,8 +903,8 @@ const PagesView: React.FC<PagesViewProps> = ({
                 className="edge-btn"
                 disabled={!canExpandCols}
                 onClick={() => onResizeGrid("left", 1)}
-                title="Add column on left"
-                aria-label="Add column on left"
+                title={t("gridControls.addColumnLeft")}
+                aria-label={t("gridControls.addColumnLeft")}
               >
                 <i className="fas fa-plus" aria-hidden="true" />
               </button>
@@ -830,8 +914,8 @@ const PagesView: React.FC<PagesViewProps> = ({
                 className="edge-btn"
                 disabled={!canShrinkCols}
                 onClick={() => onResizeGrid("left", -1)}
-                title="Remove left column"
-                aria-label="Remove left column"
+                title={t("gridControls.removeColumnLeft")}
+                aria-label={t("gridControls.removeColumnLeft")}
               >
                 <i className="fas fa-minus" aria-hidden="true" />
               </button>
@@ -860,6 +944,7 @@ const PagesView: React.FC<PagesViewProps> = ({
                   onBeginDrag={onBeginDrag}
                   onOpenFolder={onOpenFolderChange}
                   onRemoveScreen={onRemoveScreen}
+                  onResizeFolder={onResizeFolder}
                   metrics={metrics}
                 />
               );
@@ -874,8 +959,8 @@ const PagesView: React.FC<PagesViewProps> = ({
                 className="edge-btn"
                 disabled={!canExpandCols}
                 onClick={() => onResizeGrid("right", 1)}
-                title="Add column on right"
-                aria-label="Add column on right"
+                title={t("gridControls.addColumnRight")}
+                aria-label={t("gridControls.addColumnRight")}
               >
                 <i className="fas fa-plus" aria-hidden="true" />
               </button>
@@ -885,8 +970,8 @@ const PagesView: React.FC<PagesViewProps> = ({
                 className="edge-btn"
                 disabled={!canShrinkCols}
                 onClick={() => onResizeGrid("right", -1)}
-                title="Remove right column"
-                aria-label="Remove right column"
+                title={t("gridControls.removeColumnRight")}
+                aria-label={t("gridControls.removeColumnRight")}
               >
                 <i className="fas fa-minus" aria-hidden="true" />
               </button>
@@ -902,8 +987,8 @@ const PagesView: React.FC<PagesViewProps> = ({
               className="edge-btn"
               disabled={!canShrinkRows}
               onClick={() => onResizeGrid("bottom", -1)}
-              title="Remove bottom row"
-              aria-label="Remove bottom row"
+              title={t("gridControls.removeRowBottom")}
+              aria-label={t("gridControls.removeRowBottom")}
             >
               <i className="fas fa-minus" aria-hidden="true" />
             </button>
@@ -913,8 +998,8 @@ const PagesView: React.FC<PagesViewProps> = ({
               className="edge-btn"
               disabled={!canExpandRows}
               onClick={() => onResizeGrid("bottom", 1)}
-              title="Add row at bottom"
-              aria-label="Add row at bottom"
+              title={t("gridControls.addRowBottom")}
+              aria-label={t("gridControls.addRowBottom")}
             >
               <i className="fas fa-plus" aria-hidden="true" />
             </button>
@@ -931,8 +1016,8 @@ const PagesView: React.FC<PagesViewProps> = ({
               className="edge-btn"
               disabled={!canExpandDock}
               onClick={() => onResizeDock("left", 1)}
-              title="Add dock slot on left"
-              aria-label="Add dock slot on left"
+              title={t("gridControls.addDockLeft")}
+              aria-label={t("gridControls.addDockLeft")}
             >
               <i className="fas fa-plus" aria-hidden="true" />
             </button>
@@ -941,8 +1026,8 @@ const PagesView: React.FC<PagesViewProps> = ({
               className="edge-btn"
               disabled={!canShrinkDock}
               onClick={() => onResizeDock("left", -1)}
-              title="Remove left dock slot"
-              aria-label="Remove left dock slot"
+              title={t("gridControls.removeDockLeft")}
+              aria-label={t("gridControls.removeDockLeft")}
             >
               <i className="fas fa-minus" aria-hidden="true" />
             </button>
@@ -1080,8 +1165,8 @@ const PagesView: React.FC<PagesViewProps> = ({
               className="edge-btn"
               disabled={!canExpandDock}
               onClick={() => onResizeDock("right", 1)}
-              title="Add dock slot on right"
-              aria-label="Add dock slot on right"
+              title={t("gridControls.addDockRight")}
+              aria-label={t("gridControls.addDockRight")}
             >
               <i className="fas fa-plus" aria-hidden="true" />
             </button>
@@ -1090,8 +1175,8 @@ const PagesView: React.FC<PagesViewProps> = ({
               className="edge-btn"
               disabled={!canShrinkDock}
               onClick={() => onResizeDock("right", -1)}
-              title="Remove right dock slot"
-              aria-label="Remove right dock slot"
+              title={t("gridControls.removeDockRight")}
+              aria-label={t("gridControls.removeDockRight")}
             >
               <i className="fas fa-minus" aria-hidden="true" />
             </button>
@@ -1107,7 +1192,7 @@ const PagesView: React.FC<PagesViewProps> = ({
             className="btn btn-sm btn-outline-secondary"
             onClick={() => stepScreen(-1)}
             disabled={selectedRank === screens[0]?.rank}
-            aria-label="Previous screen"
+            aria-label={t("page.previousScreen")}
           >
             <i className="fas fa-chevron-left" aria-hidden="true" />
           </button>
@@ -1128,7 +1213,7 @@ const PagesView: React.FC<PagesViewProps> = ({
             className="btn btn-sm btn-outline-secondary"
             onClick={() => stepScreen(1)}
             disabled={selectedRank === screens[screens.length - 1]?.rank}
-            aria-label="Next screen"
+            aria-label={t("page.nextScreen")}
           >
             <i className="fas fa-chevron-right" aria-hidden="true" />
           </button>
@@ -1161,25 +1246,25 @@ const PagesView: React.FC<PagesViewProps> = ({
               <input
                 type="search"
                 className="form-control form-control-sm app-catalog-search"
-                placeholder="Search apps by name or package..."
+                placeholder={t("catalog.searchPlaceholder")}
                 value={appSearch}
                 onChange={(e) => setAppSearch(e.target.value)}
               />
-              <div className="app-filter-chips" role="tablist" aria-label="Filter apps by source">
-                {APP_CATEGORY_TABS.map((tab) => {
-                  const isActive = selectedCategory === tab.key;
-                  const count = categoryCounts[tab.key];
+              <div className="app-filter-chips" role="tablist" aria-label={t("catalog.filterAria")}>
+                {APP_CATEGORY_KEYS.map((key) => {
+                  const isActive = selectedCategory === key;
+                  const count = categoryCounts[key];
                   return (
                     <button
-                      key={tab.key}
+                      key={key}
                       type="button"
                       role="tab"
                       aria-selected={isActive}
                       className={`app-filter-chip${isActive ? " active" : ""}`}
-                      title={tab.tooltip}
-                      onClick={() => setSelectedCategory(tab.key)}
+                      title={t(`categories.${key}Tooltip`)}
+                      onClick={() => setSelectedCategory(key)}
                     >
-                      {tab.label} <span className="chip-count">{count}</span>
+                      {t(`categories.${key}`)} <span className="chip-count">{count}</span>
                     </button>
                   );
                 })}
@@ -1208,7 +1293,7 @@ const PagesView: React.FC<PagesViewProps> = ({
                     <IconGraphic item={draggableItem} className="catalog-chip-icon" showWorkBadge />
                     <span className="catalog-chip-label">{app.title}</span>
                     {alreadyPlaced && (
-                      <span className="catalog-placed-pill" title="Already on Primary">
+                      <span className="catalog-placed-pill" title={t("folder.alreadyOnPrimary")}>
                         <i className="fas fa-check" aria-hidden="true" />
                       </span>
                     )}

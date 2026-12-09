@@ -1,0 +1,33 @@
+Copyright (c) 2026 jiozhaoyue
+
+All rights reserved.
+
+This project is a derivative work of novalaunchereditor by Sam Leatherdale
+(https://github.com/SamLeatherdale/novalaunchereditor). The upstream repository
+ships no LICENSE file. As verified against the GitHub REST API on 2026-12-09,
+the upstream repository reports `license: null`, which means the upstream
+author has not granted any license for their code.
+
+No permission is granted for the upstream portions of this work beyond what
+the upstream author may separately allow. The launcher format parsing and
+serialization code under src/core/nova/ and src/core/samsung/, together with
+whichever upstream components remain in this repository, remain subject to the
+upstream author's copyright.
+
+The Lawnchair-specific additions (the Lawnchair database parser, serializer,
+large-folder cover rendering, branch detection, folder resizing, the
+internationalization layer, and the documentation in this repository) are
+likewise provided without any warranty and without any license grant.
+
+If the upstream project later publishes a license, the upstream portions of
+this repository are governed by that license from the moment it takes effect.
+Nothing in this file is intended to grant rights the upstream author has not
+granted.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

@@ -1,7 +1,18 @@
 {
-  "name": "novalaunchereditor",
+  "name": "lawnchair-layout-editor",
   "version": "0.1.0",
   "private": true,
+  "description": "Open, edit, and convert Lawnchair launcher databases and Nova Launcher / Samsung Home Up backups locally in your browser.",
+  "license": "SEE LICENSE IN LICENSE",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jiozhaoyue/lawnchair-layout-editor.git"
+  },
+  "homepage": "https://github.com/jiozhaoyue/lawnchair-layout-editor",
+  "bugs": {
+    "url": "https://github.com/jiozhaoyue/lawnchair-layout-editor/issues"
+  },
+  "author": "jiozhaoyue",
   "type": "module",
   "scripts": {
     "start": "vp dev",

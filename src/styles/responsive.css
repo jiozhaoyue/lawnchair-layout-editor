@@ -1,0 +1,281 @@
+/**
+ * 站点外壳与响应式布局。
+ *
+ * 覆盖三档视口（手机 ≤575px、平板 576–991px、桌面 ≥992px），
+ * 以及文件夹尺寸把手、Lawnchair 分支徽章、语言切换等新增控件。
+ * 只做增量覆盖，不改动 page.css / editor.css 的既有规则。
+ */
+
+/* ---------- 页头 ---------- */
+
+.site-header-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.site-title {
+  font-size: 18px;
+  margin: 8px 0;
+  min-width: 0;
+}
+
+.site-title-link {
+  color: #ffffff;
+  text-decoration: none;
+
+  &:hover,
+  &:focus {
+    color: #e0f2fe;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+}
+
+.language-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.language-switcher-select {
+  width: auto;
+  min-width: 8.5rem;
+  background-color: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.45);
+  color: #ffffff;
+
+  &:focus {
+    border-color: #ffffff;
+    box-shadow: 0 0 0 0.2rem rgba(255, 255, 255, 0.25);
+  }
+
+  & option {
+    color: #111111;
+    background-color: #ffffff;
+  }
+}
+
+/* ---------- 文件夹尺寸把手 ---------- */
+
+.folder-resize-handle {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+  background-color: rgba(3, 169, 244, 0.85);
+  color: #ffffff;
+  font-size: 9px;
+  line-height: 1;
+  cursor: nwse-resize;
+  touch-action: none;
+  z-index: 3;
+  opacity: 0;
+  transition: opacity 120ms ease-in-out;
+
+  &:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 1px;
+    opacity: 1;
+  }
+}
+
+/* 悬停或聚焦文件夹时显示把手，避免常驻遮挡封面预览 */
+.grid-folder:hover > .grid-app-icon > .folder-resize-handle,
+.grid-folder:focus-within > .grid-app-icon > .folder-resize-handle {
+  opacity: 1;
+}
+
+/* ---------- Lawnchair 分支徽章 ---------- */
+
+.branch-stable,
+.branch-large-folder {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.branch-large-folder {
+  background-color: #0b5d3b;
+  color: #d6ffe8;
+}
+
+.branch-stable {
+  background-color: #3d3a12;
+  color: #fff8c9;
+}
+
+.lawnchair-branch-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background-color: rgba(3, 169, 244, 0.16);
+  border: 1px solid rgba(3, 169, 244, 0.45);
+  color: #8fd8fb;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* ---------- 平板：576–991px ---------- */
+
+@media (max-width: 991px) {
+  .workspace-banner {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  .workspace-banner-left {
+    flex-wrap: wrap;
+    row-gap: 4px;
+    min-width: 0;
+  }
+
+  .workspace-filename {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .export-tabs-header {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  .export-grid-summary {
+    white-space: normal;
+  }
+
+  .folder-settings-row,
+  .export-options-row,
+  .export-buttons-row {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  .folder-select-group {
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+}
+
+/* ---------- 手机：≤575px ---------- */
+
+@media (max-width: 575px) {
+  .site-header-inner {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .site-title {
+    text-align: center;
+  }
+
+  .language-switcher {
+    justify-content: center;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .language-switcher-select {
+    width: auto;
+    max-width: 100%;
+    min-width: 0;
+    flex: 0 1 auto;
+  }
+
+  .footer-content {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  /* 分隔点在竖排布局下没有意义，隐藏以免出现孤立圆点 */
+  .footer-separator {
+    display: none;
+  }
+
+  .file-actions-row {
+    flex-direction: column;
+    align-items: stretch;
+
+    & > .btn,
+    & > label,
+    & > .file-input-wrapper {
+      width: 100%;
+    }
+
+    /* 圆形图标按钮保持固定尺寸，不能被拉伸成椭圆 */
+    & > .help-icon-btn {
+      width: 34px;
+      height: 34px;
+      align-self: center;
+      flex: 0 0 auto;
+    }
+  }
+
+  .btn-group.flex-wrap {
+    width: 100%;
+  }
+
+  .export-tab-btn {
+    flex: 1 1 100%;
+    white-space: normal;
+  }
+
+  .export-buttons-row {
+    flex-direction: column;
+    align-items: stretch;
+
+    & > .btn {
+      width: 100%;
+    }
+  }
+
+  .manual-save-row {
+    flex-direction: column;
+    align-items: stretch;
+
+    & > * {
+      width: 100%;
+    }
+  }
+
+  .help-modal-card,
+  .saves-modal-card {
+    width: min(100%, 94vw) !important;
+    max-height: 88vh;
+  }
+
+  /* 小屏上把手常驻可见，触屏没有 hover */
+  .folder-resize-handle {
+    opacity: 1;
+  }
+
+  /* 热座带在窄视口下不能撑破 body；画布本身仍可横向滚动 */
+  .dock-band {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .screens-strip {
+    max-width: calc(100vw - 24px);
+  }
+}
+
+/* ---------- 触摸设备：把手常驻 ---------- */
+
+@media (hover: none) {
+  .folder-resize-handle {
+    opacity: 1;
+  }
+}

@@ -45,6 +45,9 @@ import {
   moveOrInsertItem,
   normalizeFossIconUpstreamUrl,
   normalizePlayStoreIconUrl,
+  openSqlite,
+  parseDbFilename,
+  parseLawnchairDb,
   parseNovaBackup,
   parsePlayStoreHtml,
   parseSamsungXml,
@@ -58,6 +61,8 @@ import {
   renderSamsungPreviewPng,
   resizeDesktopGrid,
   resizeDockSlots,
+  resizeFolder,
+  serializeLawnchairDb,
   serializeNovaBackup,
   serializeSamsungXml,
   snapToSamsungFolderGrid,
@@ -463,13 +468,16 @@ describe("isomorphic Nova <-> Samsung core & editor operations", () => {
     // Concise fallback labels for unnamed folders/items & grouped warning deduplication (`APP_DRAWER (×4)`)
     expect(conciseItemDetail("", "Page 2", true)).toBe("Unnamed folder (Page 2)");
     expect(conciseItemDetail("", "dock slot 4", false)).toBe("Unnamed (dock slot 4)");
-    const grouped = groupConversionWarnings([
-      { code: "extra-dock-page-dropped", detail: "APP_DRAWER", message: "m1" },
-      { code: "extra-dock-page-dropped", detail: "APP_DRAWER", message: "m2" },
-      { code: "extra-dock-page-dropped", detail: "APP_DRAWER", message: "m3" },
-      { code: "extra-dock-page-dropped", detail: "APP_DRAWER", message: "m4" },
-      { code: "extra-dock-page-dropped", detail: "Gmail", message: "m5" },
-    ]);
+    const grouped = groupConversionWarnings(
+      [
+        { code: "extra-dock-page-dropped", detail: "APP_DRAWER", message: "m1" },
+        { code: "extra-dock-page-dropped", detail: "APP_DRAWER", message: "m2" },
+        { code: "extra-dock-page-dropped", detail: "APP_DRAWER", message: "m3" },
+        { code: "extra-dock-page-dropped", detail: "APP_DRAWER", message: "m4" },
+        { code: "extra-dock-page-dropped", detail: "Gmail", message: "m5" },
+      ],
+      (code) => code,
+    );
     expect(grouped).toHaveLength(1);
     expect(grouped[0].totalCount).toBe(5);
     expect(grouped[0].entries).toEqual(["APP_DRAWER (×4)", "Gmail"]);
@@ -2057,3 +2065,126 @@ function fetchInputToUrl(input: RequestInfo | URL): string {
   if (input instanceof URL) return input.toString();
   return input.url;
 }
+
+describe("Lawnchair database round-trip", () => {
+  const dbPath = join(process.cwd(), "public", "launcher_6_4_4.db");
+
+  it("parses the bundled database, detects the large-folder branch and keeps folder spans", async () => {
+    expect(existsSync(dbPath)).toBe(true);
+    const bytes = new Uint8Array(await readFile(dbPath));
+    const db = await openSqlite(bytes);
+    const layout = parseLawnchairDb("launcher_6_4_4.db", db);
+
+    try {
+      // 文件名解码网格
+      expect(parseDbFilename("launcher_6_4_4.db")).toEqual({ rows: 6, cols: 4, hotseat: 4 });
+      expect(layout.grid.cols).toBe(4);
+      expect(layout.grid.rows).toBe(6);
+      expect(layout.grid.dockCols).toBe(4);
+
+      // 分支识别：库内存在跨格文件夹，必须是 large-folder
+      expect(layout.lawnchairBranch).toBe("large-folder");
+
+      // 文件夹 span 必须原样保留，不能被压成 1×1
+      const folders = layout.screens.flatMap((s) => s.items).filter((i) => i.kind === "folder");
+      expect(folders.length).toBeGreaterThan(0);
+      const spans = folders.map((f) => `${f.placement.spanX}x${f.placement.spanY}`);
+      expect(spans).toContain("2x2");
+      expect(spans).toContain("3x3");
+
+      // 3×3 文件夹的成员必须挂在它下面，且按 rank 排序
+      const bigFolder = folders.find(
+        (f) => f.placement.spanX === 3 && f.placement.spanY === 3,
+      );
+      expect(bigFolder).toBeDefined();
+      expect(bigFolder?.kind === "folder" && bigFolder.children.length).toBe(23);
+    } finally {
+      db.close();
+    }
+  });
+
+  it("re-serializes to an identical schema with modified = 0 and contiguous folder ranks", async () => {
+    const bytes = new Uint8Array(await readFile(dbPath));
+    const sourceDb = await openSqlite(bytes);
+    const layout = parseLawnchairDb("launcher_6_4_4.db", sourceDb);
+    sourceDb.close();
+
+    const outDb = await openSqlite(bytes);
+    let result: ReturnType<typeof serializeLawnchairDb>;
+    try {
+      result = serializeLawnchairDb(outDb, layout);
+    } finally {
+      outDb.close();
+    }
+
+    // 仅重建 favorites，schema 与其他对象原样保留
+    expect(result.stats.screens).toBe(layout.screens.length);
+    expect(result.stats.folders).toBeGreaterThan(0);
+
+    const reopened = await openSqlite(result.bytes);
+    try {
+      const tables = reopened.exec("SELECT name FROM sqlite_master WHERE type='table'");
+      expect(tables[0]?.values.map((r) => r[0])).toEqual(["favorites"]);
+
+      const badModified = reopened.exec("SELECT COUNT(*) FROM favorites WHERE modified<>0");
+      expect(badModified[0].values[0][0]).toBe(0);
+
+      const badMembers = reopened.exec(
+        "SELECT COUNT(*) FROM favorites WHERE container>0 AND (spanX<>1 OR spanY<>1 OR cellX<>0 OR cellY<>0)",
+      );
+      expect(badMembers[0].values[0][0]).toBe(0);
+
+      const rankGaps = reopened.exec(
+        `SELECT f._id FROM favorites f JOIN favorites c ON c.container=f._id
+           WHERE f.itemType=2 GROUP BY f._id
+           HAVING MAX(c.rank) <> COUNT(c._id)-1 OR MIN(c.rank) <> 0 LIMIT 1`,
+      );
+      expect(rankGaps[0]?.values.length ?? 0).toBe(0);
+
+      // 大文件夹 options 必须是 1280
+      const spans = reopened.exec(
+        "SELECT DISTINCT options FROM favorites WHERE itemType=2 AND spanX*spanY>1",
+      );
+      expect(spans[0]?.values.map((r) => r[0])).toEqual([1280]);
+    } finally {
+      reopened.close();
+    }
+  });
+
+  it("resizes a folder in place, keeps children, and rejects illegal shapes", async () => {
+    const bytes = new Uint8Array(await readFile(dbPath));
+    const db = await openSqlite(bytes);
+    const layout = parseLawnchairDb("launcher_6_4_4.db", db);
+    db.close();
+
+    const folder = layout.screens
+      .flatMap((s) => s.items)
+      .find((i) => i.kind === "folder" && i.placement.spanX === 1 && i.placement.spanY === 1);
+
+    if (folder) {
+      const grown = resizeFolder(layout, folder.id, 2, 2, "large-folder");
+      expect(grown.ok).toBe(true);
+      const next = grown.layout.screens
+        .flatMap((s) => s.items)
+        .find((i) => i.id === folder.id);
+      expect(next?.placement.spanX).toBe(2);
+      expect(next?.placement.spanY).toBe(2);
+      // 子项内容不变
+      expect(next?.kind === "folder" && next.children.length).toBe(
+        folder.kind === "folder" ? folder.children.length : -1,
+      );
+      // 原始布局未被就地修改
+      expect(folder.placement.spanX).toBe(1);
+    }
+
+    // 稳定版拒绝跨格
+    const stable = resizeFolder(layout, folder?.id ?? "lc-1", 2, 2, "stable");
+    expect(stable.ok).toBe(false);
+    expect(stable.layout).toBe(layout);
+
+    // 越界拒绝
+    const tooBig = resizeFolder(layout, folder?.id ?? "lc-1", 4, 4, "large-folder");
+    expect(tooBig.ok).toBe(false);
+    expect(tooBig.layout).toBe(layout);
+  });
+});
