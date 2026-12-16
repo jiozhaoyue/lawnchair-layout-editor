@@ -420,10 +420,21 @@ export function renameFolder(
  */
 export const FOLDER_MAX_SPAN = 3;
 
+export type ResizeFolderErrorCode =
+  | "invalid-span"
+  | "stable-branch"
+  | "out-of-bounds"
+  | "occupied"
+  | "folder-not-found";
+
 export interface ResizeFolderResult {
   layout: LauncherLayout;
   ok: boolean;
   reason?: string;
+  /** 机器可读错误码，界面据此按当前语言渲染 */
+  code?: ResizeFolderErrorCode;
+  /** 错误码附带的参数（如 bounds），供界面插值 */
+  params?: Record<string, number>;
 }
 
 export function resizeFolder(
@@ -440,6 +451,8 @@ export function resizeFolder(
     return {
       layout: source,
       ok: false,
+      code: "invalid-span",
+      params: { max: FOLDER_MAX_SPAN },
       reason: `文件夹尺寸必须在 1×1 到 ${FOLDER_MAX_SPAN}×${FOLDER_MAX_SPAN} 之间。`,
     };
   }
@@ -448,6 +461,7 @@ export function resizeFolder(
     return {
       layout: source,
       ok: false,
+      code: "stable-branch",
       reason:
         "当前数据库来自 Lawnchair 稳定版，不支持跨格大文件夹。请改用大文件夹 PR 版（PR #7558）的库。",
     };
@@ -467,6 +481,8 @@ export function resizeFolder(
       return {
         layout: source,
         ok: false,
+        code: "out-of-bounds",
+        params: { x: targetX, y: targetY, cols, rows },
         reason: `放不下 ${targetX}×${targetY}：会超出 ${cols}×${rows} 网格边界。`,
       };
     }
@@ -476,6 +492,8 @@ export function resizeFolder(
       return {
         layout: source,
         ok: false,
+        code: "occupied",
+        params: { x: targetX, y: targetY },
         reason: `放不下 ${targetX}×${targetY}：该区域已有其他项目占用。`,
       };
     }
@@ -484,7 +502,12 @@ export function resizeFolder(
     return { layout: next, ok: true };
   }
 
-  return { layout: source, ok: false, reason: "找不到该文件夹。" };
+  return {
+    layout: source,
+    ok: false,
+    code: "folder-not-found",
+    reason: "找不到该文件夹。",
+  };
 }
 
 interface ExtractedItem {
@@ -770,6 +793,24 @@ function tryCascadePushDesktop(
   return false;
 }
 
+export type DropRejectionCode =
+  | "folder-in-itself"
+  | "item-not-found"
+  | "widget-in-folder"
+  | "nested-folder"
+  | "folder-missing"
+  | "widget-in-dock"
+  | "item-not-in-folder"
+  | "folder-on-dock-item"
+  | "dock-full"
+  | "dock-no-free-slot"
+  | "page-missing"
+  | "widget-in-folder-group"
+  | "widget-displace-no-space"
+  | "page-full"
+  | "widget-overlap"
+  | "widget-not-enough-cells";
+
 export interface DropOutcomeResult {
   layout: LauncherLayout;
   accepted: boolean;
@@ -778,6 +819,10 @@ export interface DropOutcomeResult {
   /** Actual push direction used if a push occurred (`target.pushDirection` or opposite fallback on dock). */
   effectiveDirection?: PushDirection;
   rejectionReason?: string;
+  /** 机器可读拒绝码，界面据此按当前语言渲染 */
+  rejectionCode?: DropRejectionCode;
+  /** 拒绝码参数（页号、尺寸、容量等） */
+  rejectionParams?: Record<string, string | number>;
 }
 
 /**
@@ -802,6 +847,7 @@ export function evaluateDropOutcome(
       layout: source,
       accepted: false,
       action: "rejected",
+      rejectionCode: "folder-in-itself",
       rejectionReason: "Cannot move a folder inside itself.",
     };
   }
@@ -816,6 +862,7 @@ export function evaluateDropOutcome(
         layout: source,
         accepted: false,
         action: "rejected",
+        rejectionCode: "item-not-found",
         rejectionReason: "Could not locate dragged item.",
       };
     }
@@ -830,6 +877,7 @@ export function evaluateDropOutcome(
         layout: source,
         accepted: false,
         action: "rejected",
+        rejectionCode: movingItem.kind === "widget" ? "widget-in-folder" : "nested-folder",
         rejectionReason:
           movingItem.kind === "widget"
             ? "Widgets cannot be placed inside folders."
@@ -845,6 +893,7 @@ export function evaluateDropOutcome(
         layout: source,
         accepted: false,
         action: "rejected",
+        rejectionCode: "folder-missing",
         rejectionReason: "Target folder no longer exists.",
       };
     }
@@ -882,6 +931,7 @@ export function evaluateDropOutcome(
         layout: source,
         accepted: false,
         action: "rejected",
+        rejectionCode: "widget-in-dock",
         rejectionReason: "Widgets cannot be placed in the dock.",
       };
     }
@@ -914,6 +964,7 @@ export function evaluateDropOutcome(
           layout: source,
           accepted: false,
           action: "rejected",
+          rejectionCode: "item-not-in-folder",
           rejectionReason: "This item cannot be added to a folder.",
         };
       }
@@ -951,6 +1002,7 @@ export function evaluateDropOutcome(
         layout: source,
         accepted: false,
         action: "rejected",
+        rejectionCode: "folder-on-dock-item",
         rejectionReason: "Cannot create a folder on this dock item.",
       };
     }
@@ -972,6 +1024,8 @@ export function evaluateDropOutcome(
             layout: source,
             accepted: false,
             action: "rejected",
+            rejectionCode: "dock-full",
+            rejectionParams: { cols: next.grid.dockCols },
             rejectionReason: `Dock is full (${next.grid.dockCols}/${next.grid.dockCols} slots) — drop in the center to group into a folder, hold Shift to replace, or expand dock slots.`,
           };
         }
@@ -1003,6 +1057,7 @@ export function evaluateDropOutcome(
             layout: source,
             accepted: false,
             action: "rejected",
+            rejectionCode: "dock-no-free-slot",
             rejectionReason: "No free dock slot available to push neighbors into.",
           };
         }
@@ -1035,6 +1090,7 @@ export function evaluateDropOutcome(
       layout: source,
       accepted: false,
       action: "rejected",
+      rejectionCode: "page-missing",
       rejectionReason: "Target page does not exist.",
     };
   }
@@ -1076,6 +1132,7 @@ export function evaluateDropOutcome(
         layout: source,
         accepted: false,
         action: "rejected",
+        rejectionCode: "widget-in-folder-group",
         rejectionReason: "Widgets cannot be grouped into folders.",
       };
     }
@@ -1176,14 +1233,19 @@ export function evaluateDropOutcome(
           ignore,
         );
         if (!fallback) {
-          const reason =
-            occupant.kind === "widget"
-              ? `No free space on Page ${screen.rank + 1} to displace widget "${occupant.title || "widget"}" (hold Shift to replace it).`
-              : `Page ${screen.rank + 1} is completely full — drop in the center to group into a folder, hold Shift to replace, or move to another page.`;
+          const isWidgetOccupant = occupant.kind === "widget";
+          const reason = isWidgetOccupant
+            ? `No free space on Page ${screen.rank + 1} to displace widget "${occupant.title || "widget"}" (hold Shift to replace it).`
+            : `Page ${screen.rank + 1} is completely full — drop in the center to group into a folder, hold Shift to replace, or move to another page.`;
           return {
             layout: source,
             accepted: false,
             action: "rejected",
+            rejectionCode: isWidgetOccupant ? "widget-displace-no-space" : "page-full",
+            rejectionParams: {
+              page: screen.rank + 1,
+              name: occupant.title || "widget",
+            },
             rejectionReason: reason,
           };
         }
@@ -1206,6 +1268,8 @@ export function evaluateDropOutcome(
           layout: source,
           accepted: false,
           action: "rejected",
+          rejectionCode: "widget-overlap",
+          rejectionParams: { page: screen.rank + 1 },
           rejectionReason: `Cannot overlap another widget on Page ${screen.rank + 1} — drop onto empty cells instead.`,
         };
       }
@@ -1231,6 +1295,12 @@ export function evaluateDropOutcome(
             layout: source,
             accepted: false,
             action: "rejected",
+            rejectionCode: "widget-not-enough-cells",
+            rejectionParams: {
+              page: screen.rank + 1,
+              x: Math.round(spanX),
+              y: Math.round(spanY),
+            },
             rejectionReason: `Not enough free cells on Page ${screen.rank + 1} to fit this ${Math.round(spanX)}×${Math.round(spanY)} widget.`,
           };
         }

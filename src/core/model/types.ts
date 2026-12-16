@@ -1,4 +1,4 @@
-export type LayoutSourceFormat = "nova" | "samsung";
+export type LayoutSourceFormat = "nova" | "samsung" | "lawnchair";
 
 /**
  * Which Lawnchair build a database came from.
@@ -173,6 +173,10 @@ export interface LauncherLayout {
   lawnchairDbBytes?: Uint8Array;
   /** Original Lawnchair database filename (encodes rows × cols × hotseat). */
   lawnchairDbFilename?: string;
+  /** Lawnchair 15/16 `.lawnchairbackup` ZIP bytes, kept to re-pack on export. */
+  lawnchairBackupBytes?: Uint8Array;
+  /** Member name of `launcher.db` inside the `.lawnchairbackup` ZIP. */
+  lawnchairBackupDbMember?: string;
   /** All dock pages when source format supports multiple dock pages (Nova). */
   dockPages?: DockPageModel[];
   /** App drawer groups/folders (`drawer_groups` in Nova, `<appOrder>` folders in Samsung). */

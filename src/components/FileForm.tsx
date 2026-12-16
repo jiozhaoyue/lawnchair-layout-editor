@@ -19,7 +19,13 @@ const FileForm: React.FC<FileFormProps> = ({
   >
     <i className={`fas ${variant === "primary" ? "fa-folder-open" : "fa-layer-group"} me-2`} />
     {label}
-    <input type="file" id={id} accept=".novabackup,.zip,.exml,.xml,.db" onChange={onChange} hidden />
+    <input
+      type="file"
+      id={id}
+      accept=".novabackup,.lawnchairbackup,.zip,.exml,.xml,.db,.json"
+      onChange={onChange}
+      hidden
+    />
   </label>
 );
 

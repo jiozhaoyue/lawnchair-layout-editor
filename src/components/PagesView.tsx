@@ -499,14 +499,10 @@ const ScreenCanvas: React.FC<{
       const x0 = Math.floor(item.placement.cellX + 1e-4);
       const y0 = Math.floor(item.placement.cellY + 1e-4);
       const x1 = Math.ceil(
-        item.placement.cellX +
-          (item.kind === "widget" ? Math.max(0.5, item.placement.spanX) : 1) -
-          1e-4,
+        item.placement.cellX + Math.max(0.5, item.placement.spanX) - 1e-4,
       );
       const y1 = Math.ceil(
-        item.placement.cellY +
-          (item.kind === "widget" ? Math.max(0.5, item.placement.spanY) : 1) -
-          1e-4,
+        item.placement.cellY + Math.max(0.5, item.placement.spanY) - 1e-4,
       );
       const canGroup = item.kind !== "widget";
       for (let y = y0; y < y1; y += 1) {
@@ -590,7 +586,7 @@ const ScreenCanvas: React.FC<{
               {isHovered && hoverTarget?.action === "replace" && hoverTarget.allowed ? (
                 <span className="replace-merge-pill">
                   <i className="fas fa-exchange-alt me-1" />
-                  Replace
+                  {t("drag.replace")}
                 </span>
               ) : (
                 <i className="fas fa-exchange-alt" aria-hidden="true" />
@@ -608,7 +604,7 @@ const ScreenCanvas: React.FC<{
               {isHovered && hoverTarget?.action === "folder-merge" && hoverTarget.allowed ? (
                 <span className="folder-merge-pill">
                   <i className="fas fa-folder-plus me-1" />
-                  Folder
+                  {t("drag.folder")}
                 </span>
               ) : (
                 <i className="fas fa-folder-plus" aria-hidden="true" />
@@ -624,10 +620,10 @@ const ScreenCanvas: React.FC<{
     <div className="screen-frame" data-screen-rank={screen.rank}>
       <div className="screen-frame-header">
         <span>
-          Page {pageNumber}
+          {t("page.pageLabel", { number: pageNumber })}
           {isDefault && (
             <span className="screen-home-badge" title={t("page.defaultHomeScreen")}>
-              Home
+              {t("page.defaultLabel")}
             </span>
           )}
         </span>
@@ -639,7 +635,7 @@ const ScreenCanvas: React.FC<{
             title={t("page.removeEmpty")}
           >
             <i className="fas fa-trash-alt me-1" aria-hidden="true" />
-            Remove
+            {t("page.remove")}
           </button>
         )}
       </div>
@@ -852,16 +848,16 @@ const PagesView: React.FC<PagesViewProps> = ({
       ) : (
         <div className="editor-gesture-hint">
           <span>
-            <i className="fas fa-hand-rock me-1" />
-            Drag any app or folder up into your Primary workspace
+            <i className="fas fa-hand-rock me-1" aria-hidden="true" />
+            {t("page.referenceDragHint")}
           </span>
           <span>
-            <i className="fas fa-folder-open me-1" />
-            Click any folder to inspect its contents
+            <i className="fas fa-folder-open me-1" aria-hidden="true" />
+            {t("page.referenceFolderHint")}
           </span>
           <span>
-            <i className="fas fa-check-circle text-success me-1" />
-            Dimmed items are already placed on Primary
+            <i className="fas fa-check-circle text-success me-1" aria-hidden="true" />
+            {t("page.referencePlacedHint")}
           </span>
         </div>
       )}
@@ -880,7 +876,9 @@ const PagesView: React.FC<PagesViewProps> = ({
             >
               <i className="fas fa-minus" aria-hidden="true" />
             </button>
-            <span className="edge-label">Top Row ({layout.grid.rows} rows)</span>
+            <span className="edge-label">
+              {t("grid.edgeTopLabel", { count: layout.grid.rows })}
+            </span>
             <button
               type="button"
               className="edge-btn"
@@ -908,7 +906,9 @@ const PagesView: React.FC<PagesViewProps> = ({
               >
                 <i className="fas fa-plus" aria-hidden="true" />
               </button>
-              <span className="edge-label-vertical">{layout.grid.cols} Cols</span>
+              <span className="edge-label-vertical">
+                {t("grid.edgeColsLabel", { count: layout.grid.cols })}
+              </span>
               <button
                 type="button"
                 className="edge-btn"
@@ -964,7 +964,9 @@ const PagesView: React.FC<PagesViewProps> = ({
               >
                 <i className="fas fa-plus" aria-hidden="true" />
               </button>
-              <span className="edge-label-vertical">{layout.grid.cols} Cols</span>
+              <span className="edge-label-vertical">
+                {t("grid.edgeColsLabel", { count: layout.grid.cols })}
+              </span>
               <button
                 type="button"
                 className="edge-btn"
@@ -992,7 +994,9 @@ const PagesView: React.FC<PagesViewProps> = ({
             >
               <i className="fas fa-minus" aria-hidden="true" />
             </button>
-            <span className="edge-label">Bottom Row ({layout.grid.rows} rows)</span>
+            <span className="edge-label">
+              {t("grid.edgeBottomLabel", { count: layout.grid.rows })}
+            </span>
             <button
               type="button"
               className="edge-btn"
@@ -1109,7 +1113,7 @@ const PagesView: React.FC<PagesViewProps> = ({
                         {isHovered && hoverTarget?.action === "replace" && hoverTarget.allowed ? (
                           <span className="replace-merge-pill">
                             <i className="fas fa-exchange-alt me-1" />
-                            Replace
+                            {t("drag.replace")}
                           </span>
                         ) : (
                           <i className="fas fa-exchange-alt" aria-hidden="true" />
@@ -1129,7 +1133,7 @@ const PagesView: React.FC<PagesViewProps> = ({
                         hoverTarget.allowed ? (
                           <span className="folder-merge-pill">
                             <i className="fas fa-folder-plus me-1" />
-                            Folder
+                            {t("drag.folder")}
                           </span>
                         ) : (
                           <i className="fas fa-folder-plus" aria-hidden="true" />
@@ -1154,7 +1158,9 @@ const PagesView: React.FC<PagesViewProps> = ({
                 />
               ))}
             </div>
-            <div className="dock-caption">Dock ({layout.grid.dockCols} slots)</div>
+            <div className="dock-caption">
+              {t("grid.dockCaption", { count: layout.grid.dockCols })}
+            </div>
           </div>
         </div>
 
@@ -1226,7 +1232,7 @@ const PagesView: React.FC<PagesViewProps> = ({
             onClick={onAddScreen}
           >
             <i className="fas fa-plus me-1" aria-hidden="true" />
-            Add Page
+            {t("page.add")}
           </button>
         )}
       </div>
@@ -1235,11 +1241,12 @@ const PagesView: React.FC<PagesViewProps> = ({
       {layout.appCatalog && totalCatalogCount > 0 && (
         <details className="app-catalog-drawer mt-3">
           <summary>
-            Installed Apps in Backup (
             {isCatalogFiltered
-              ? `${filteredCatalog.length} of ${totalCatalogCount}`
-              : totalCatalogCount}
-            ) — drag any app onto a screen or dock
+              ? t("catalog.summaryFiltered", {
+                  shown: filteredCatalog.length,
+                  total: totalCatalogCount,
+                })
+              : t("catalog.summaryAll", { count: totalCatalogCount })}
           </summary>
           <div className="app-catalog-body">
             <div className="app-catalog-toolbar mb-2">
@@ -1286,7 +1293,7 @@ const PagesView: React.FC<PagesViewProps> = ({
                     }
                     title={
                       alreadyPlaced
-                        ? `${app.title} (Already on Primary)\n${app.packageName}`
+                        ? `${app.title} (${t("folder.alreadyOnPrimary")})\n${app.packageName}`
                         : `${app.title}\n${app.packageName}`
                     }
                   >

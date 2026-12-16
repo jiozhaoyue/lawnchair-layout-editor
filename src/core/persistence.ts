@@ -8,7 +8,7 @@ const DB_VERSION = 1;
 const STORE_NAME = "workspace-saves";
 
 export interface SavedExportPreferences {
-  exportTab: "samsung" | "nova";
+  exportTab: "samsung" | "nova" | "lawnchair";
   keepWidgets: boolean;
   includeDrawerFolders: boolean;
   includeDrawerTabs: boolean;

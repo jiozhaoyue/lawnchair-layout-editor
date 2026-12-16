@@ -8,13 +8,30 @@ src/
   i18n/          dictionary index, provider, one file per locale
   core/          format parsing, serialization, layout operations (no React)
   components/    React views
-  styles/        CSS, layered by concern
+  styles/        CSS tokens + layered styles
   cli/           command-line entry
 api/             serverless handlers for optional online metadata lookup
 ```
 
 `src/core` has no React dependency. It can be exercised from tests and from the
 CLI without a DOM, which is why the format rules are testable in isolation.
+
+## Supported formats
+
+| Format | Direction | Modules |
+|---|---|---|
+| Nova Launcher `.novabackup` / `.zip` | read + write | `core/nova/` |
+| Samsung Home Up `.exml` / `.xml` | read + write | `core/samsung/` |
+| Lawnchair `launcher_<r>_<c>_<h>.db` | read + write | `core/lawnchair/` |
+| Lawnchair 15/16 `.lawnchairbackup` | read + write | `core/lawnchair/backup.ts` |
+| Microsoft Launcher backup `.zip` | read only | `core/microsoft/parser.ts` |
+| Launcher Layout Studio `.json` | read only | `core/launcherstudio/parser.ts` |
+
+`.lawnchairbackup` is a zip holding `launcher.db`, `info.pb` and SharedPreferences
+XML. Reading parses the db (same favorites schema) and infers the grid from
+`info.pb` → prefs → filename; export re-packs the original zip replacing only
+`launcher.db`. `info.pb` is decoded with a minimal protobuf wire reader, so the
+backup metadata is available without shipping a protobuf runtime.
 
 ## Data flow
 
@@ -67,6 +84,16 @@ repository and issue URLs, documentation URL, upstream name and author, license
 identifier, supported import extensions, the default bundled database grid, the
 fallback sample path, the locale list, and the storage key. Components import
 that object instead of embedding literals.
+
+## Styling
+
+`src/styles/variables.css` is the single source of design tokens: background
+layers, borders, text levels, accent and semantic colors, radii, shadows, fonts
+and motion. `page.css` (chrome: toolbar, export panel, workspace shell, modals,
+toasts) and `editor.css` (canvas: pages, grid edges, dock, folder modal, app
+drawer, drag ghost) reference only tokens. There is no separate dark-theme
+patch layer and no `!important` color overrides. Bootstrap 5.3 variables are
+mapped onto the same tokens in `variables.css` so its buttons/forms match.
 
 ## Responsive tiers
 

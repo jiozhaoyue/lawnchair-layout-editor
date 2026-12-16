@@ -238,7 +238,7 @@ export interface EffectiveFolderDisplayConfig {
 }
 
 export function buildEffectiveFolderDisplayConfig(params: {
-  targetFormat: "samsung" | "nova";
+  targetFormat: "samsung" | "nova" | "lawnchair";
   samsungFolderGrid: SamsungFolderGrid;
   samsungPreviewCols: 2 | 3 | 4 | 5;
   novaStyle: NovaFolderStyle;

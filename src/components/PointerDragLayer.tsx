@@ -6,6 +6,7 @@ import {
   type PushDirection,
 } from "../core/editor/layoutOperations";
 import type { LauncherLayout, LayoutItem } from "../core/model/types";
+import { useI18n } from "../i18n/I18nProvider";
 import { IconGraphic } from "./IconGraphic";
 
 export interface FolderCardBounds {
@@ -55,6 +56,8 @@ export interface HoverTargetState {
     | "rejected";
   effectiveDirection?: PushDirection;
   rejectionReason?: string;
+  rejectionCode?: string;
+  rejectionParams?: Record<string, string | number>;
 }
 
 const FOLDER_ICON_HALF_SIZE = 22;
@@ -134,6 +137,7 @@ function validateHoverAgainstLayout(
       ...rawHover,
       allowed,
       action: allowed ? "trash" : "rejected",
+      rejectionCode: allowed ? undefined : "reference-not-on-primary",
       rejectionReason: allowed ? undefined : "Reference items are not on your Primary workspace.",
     };
   }
@@ -154,6 +158,8 @@ function validateHoverAgainstLayout(
     action: outcome.action,
     effectiveDirection: outcome.effectiveDirection ?? rawHover.pushDirection,
     rejectionReason: outcome.rejectionReason,
+    rejectionCode: outcome.rejectionCode,
+    rejectionParams: outcome.rejectionParams,
   };
 }
 
@@ -305,6 +311,7 @@ export const PointerDragLayer: React.FC<PointerDragLayerProps> = ({
   onCommit,
   onCancel,
 }) => {
+  const { t } = useI18n();
   const activeCursor = resolveDragCursor(session, hoverTarget);
 
   useEffect(() => {
@@ -431,25 +438,25 @@ export const PointerDragLayer: React.FC<PointerDragLayerProps> = ({
           <IconGraphic item={item} showWorkBadge />
         )}
         {item.kind !== "widget" && (
-          <div className="ghost-drag-label">{item.title || "Unnamed"}</div>
+          <div className="ghost-drag-label">{item.title || t("drag.unnamed")}</div>
         )}
       </div>
       {isReplace && !isRejected && (
         <span className="ghost-replace-badge">
           <i className="fas fa-exchange-alt me-1" />
-          Replace
+          {t("drag.replace")}
         </span>
       )}
       {isFolderMerge && !isReplace && (
         <span className="ghost-shift-badge">
           <i className="fas fa-folder-plus me-1" />
-          Folder
+          {t("drag.folder")}
         </span>
       )}
       {isRejected && (
         <span className="ghost-rejected-badge">
           <i className="fas fa-ban me-1" />
-          Blocked
+          {t("drag.blocked")}
         </span>
       )}
     </div>,

@@ -46,11 +46,16 @@ import {
   normalizeFossIconUpstreamUrl,
   normalizePlayStoreIconUrl,
   openSqlite,
+  parseBackupInfo,
   parseDbFilename,
+  parseLawnchairBackup,
   parseLawnchairDb,
+  parseLauncherStudioJson,
+  parseMicrosoftLauncherBackup,
   parseNovaBackup,
   parsePlayStoreHtml,
   parseSamsungXml,
+  rebuildLawnchairBackup,
   PLAY_AUTO_FETCH_STORAGE_KEY,
   PLAY_CACHE_FOUND_TTL_MS,
   PLAY_CACHE_NOT_FOUND_TTL_MS,
@@ -2085,9 +2090,27 @@ describe("Lawnchair database round-trip", () => {
       // 分支识别：库内存在跨格文件夹，必须是 large-folder
       expect(layout.lawnchairBranch).toBe("large-folder");
 
+      // 源格式必须是 lawnchair，不能伪装成 nova（否则界面会显示错误的 Nova 徽章）
+      expect(layout.sourceFormat).toBe("lawnchair");
+
+      // intent 里的 component/package 必须解析出包名，图标路径才会指向真机图标
+      const desktopApps = layout.screens.flatMap((s) => s.items).filter((i) => i.kind === "app");
+      expect(desktopApps.length).toBeGreaterThan(0);
+      expect(desktopApps.every((a) => a.packageName.length > 0)).toBe(true);
+      expect(desktopApps.some((a) => a.iconUrl?.startsWith("/icons/"))).toBe(true);
+
+      // 数据库中缓存的 icon BLOB 必须被读取进来
+      const withIconBytes = desktopApps.filter((a) => (a.iconBytes?.byteLength ?? 0) > 0);
+      expect(withIconBytes.length).toBeGreaterThan(0);
+
       // 文件夹 span 必须原样保留，不能被压成 1×1
       const folders = layout.screens.flatMap((s) => s.items).filter((i) => i.kind === "folder");
       expect(folders.length).toBeGreaterThan(0);
+
+      // 文件夹子项也要解析出包名
+      const folderKids = folders.flatMap((f) => (f.kind === "folder" ? f.children : []));
+      expect(folderKids.length).toBeGreaterThan(0);
+      expect(folderKids.every((c) => c.packageName.length > 0)).toBe(true);
       const spans = folders.map((f) => `${f.placement.spanX}x${f.placement.spanY}`);
       expect(spans).toContain("2x2");
       expect(spans).toContain("3x3");
@@ -2146,6 +2169,12 @@ describe("Lawnchair database round-trip", () => {
         "SELECT DISTINCT options FROM favorites WHERE itemType=2 AND spanX*spanY>1",
       );
       expect(spans[0]?.values.map((r) => r[0])).toEqual([1280]);
+
+      // 1×1 普通文件夹不得被写成大文件夹 options
+      const oneByOneFolderOptions = reopened.exec(
+        "SELECT DISTINCT options FROM favorites WHERE itemType=2 AND spanX*spanY=1",
+      );
+      expect(oneByOneFolderOptions[0]?.values.flat() ?? []).not.toContain(1280);
     } finally {
       reopened.close();
     }
@@ -2188,3 +2217,149 @@ describe("Lawnchair database round-trip", () => {
     expect(tooBig.layout).toBe(layout);
   });
 });
+
+describe("Similar-project format support", () => {
+  it("parses & rebuilds a Lawnchair 15/16 .lawnchairbackup archive", async () => {
+    const dbBytes = new Uint8Array(await readFile(join("public", "launcher_6_4_4.db")));
+    // 构造最小 Lawnchair 备份（launcher.db + info.pb + prefs.xml）
+    const zip = new JSZip();
+    zip.file("launcher.db", dbBytes);
+    // 最小 info.pb：field 7 (GridState) = { grid_size "4,6", hotseat_count 4 }
+    const gridState = Buffer.concat([
+      Buffer.from([0x0a, 0x03, 0x34, 0x2c, 0x36]), // field1 string "4,6"
+      Buffer.from([0x10, 0x04]), // field2 varint 4
+    ]);
+    const infoPb = Buffer.concat([Buffer.from([0x3a, gridState.length]), gridState]);
+    zip.file("info.pb", infoPb);
+    zip.file(
+      "com.android.launcher3.prefs.xml",
+      '<map><int name="pref_workspaceColumns" value="4" /><int name="pref_workspaceRows" value="6" /><int name="pref_hotseatColumns" value="4" /></map>',
+    );
+    const archive = await zip.generateAsync({ type: "uint8array" });
+
+    const info = parseBackupInfo(infoPb);
+    expect(info?.gridState?.gridSize).toBe("4,6");
+    expect(info?.gridState?.hotseatCount).toBe(4);
+
+    const parsed = await parseLawnchairBackup(archive, "test.lawnchairbackup");
+    expect(parsed.layout.sourceFormat).toBe("lawnchair");
+    expect(parsed.layout.grid.cols).toBe(4);
+    expect(parsed.layout.grid.rows).toBe(6);
+    expect(parsed.layout.grid.dockCols).toBe(4);
+    // 文件夹必须保持真机图标与包名
+    const apps = parsed.layout.screens.flatMap((s) => s.items).filter((i) => i.kind === "app");
+    expect(apps.some((a) => a.packageName.length > 0)).toBe(true);
+
+    // 重建备份包后 launcher.db 可再次解析且仍含 launcher.db 成员
+    const db = await openSqlite(parsed.layout.lawnchairDbBytes ?? dbBytes);
+    const out = serializeLawnchairDb(db, parsed.layout);
+    db.close();
+    const rebuilt = await rebuildLawnchairBackup(archive, out.bytes, "launcher.db");
+    const reopened = await JSZip.loadAsync(rebuilt);
+    expect(Object.keys(reopened.files).some((n) => n === "launcher.db")).toBe(true);
+  });
+
+  it("parses a Microsoft Launcher backup zip (flat .bak JSON)", async () => {
+    const bak = {
+      KeyForAllWorkspaceScreens: "[1,2]",
+      HOME_SCREEN_DEFAULT_SCREEN: "1",
+      icon_size_key_cachetrue: JSON.stringify({
+        columns: 5,
+        rows: 6,
+        dockerNums: 5,
+        dockRows: 1,
+      }),
+      switch_for_sub_grid: "false",
+      KeyForAllDesktopShortcuts: JSON.stringify([
+        {
+          id: 10,
+          itemType: 0,
+          container: -100,
+          screenId: 1,
+          cellX: 0,
+          cellY: 0,
+          spanX: 1,
+          spanY: 1,
+          title: "Chrome",
+          intent:
+            "#Intent;action=android.intent.action.MAIN;component=com.android.chrome/com.google.android.apps.chrome.Main;end",
+        },
+        {
+          id: 11,
+          itemType: 0,
+          container: -101,
+          screenId: 0,
+          title: "Phone",
+          intent: "#Intent;action=android.intent.action.MAIN;component=com.android.dialer/.DialtactsActivity;end",
+        },
+      ]),
+      KeyForAllDesktopFolders: "[]",
+      KeyForAllDesktopWidgets: "[]",
+    };
+    const zip = new JSZip();
+    zip.file("MyBackup/launcher_backup_main.bak", JSON.stringify(bak));
+    const bytes = await zip.generateAsync({ type: "uint8array" });
+
+    const layout = await parseMicrosoftLauncherBackup(bytes);
+    expect(layout.grid.cols).toBe(5);
+    expect(layout.grid.rows).toBe(6);
+    expect(layout.grid.dockCols).toBe(5);
+    // screenIds [1,2] → screenId 1 映射到 rank 0
+    const app = layout.screens[0].items.find((i) => i.kind === "app");
+    expect(app?.packageName).toBe("com.android.chrome");
+    expect(layout.hotseat).toHaveLength(1);
+    expect(layout.hotseat[0].packageName).toBe("com.android.dialer");
+  });
+
+  it("parses a Launcher Layout Studio JSON layout", () => {
+    const json = JSON.stringify({
+      version: 2,
+      grid: { cols: 5, rows: 6 },
+      dock: [
+        {
+          id: "dock-browser",
+          type: "app",
+          x: 0,
+          y: 0,
+          spanX: 1,
+          spanY: 1,
+          packageName: "com.example.browser",
+          activityName: "com.example.browser.MainActivity",
+        },
+      ],
+      pages: [
+        {
+          index: 0,
+          title: "Home",
+          items: [
+            {
+              id: "home-work",
+              type: "folder",
+              x: 2,
+              y: 0,
+              spanX: 1,
+              spanY: 1,
+              title: "Work",
+              appRefs: [
+                {
+                  packageName: "com.example.files",
+                  activityName: "com.example.files.MainActivity",
+                },
+              ],
+            },
+          ],
+        },
+      ],
+      homePageIndex: 0,
+    });
+    const layout = parseLauncherStudioJson(json);
+    expect(layout.grid.cols).toBe(5);
+    expect(layout.grid.rows).toBe(6);
+    expect(layout.screens).toHaveLength(1);
+    const folder = layout.screens[0].items[0];
+    expect(folder.kind).toBe("folder");
+    expect(folder.kind === "folder" ? folder.children.length : 0).toBe(1);
+    expect(layout.hotseat[0].packageName).toBe("com.example.browser");
+  });
+});
+

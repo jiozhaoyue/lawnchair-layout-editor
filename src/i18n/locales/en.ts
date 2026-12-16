@@ -12,6 +12,11 @@ const en = {
     language: "Language",
   },
 
+  icons: {
+    workProfile: "Work Profile app",
+    pwa: "Installed Web App (PWA)",
+  },
+
   footer: {
     runsOnDevice: "Runs on-device — backups never leave your browser",
     github: "GitHub",
@@ -31,6 +36,7 @@ const en = {
     exportHomeUp: "Export Home Up Bundle (.zip)",
     exportNova: "Export Nova Backup (.novabackup)",
     exportLawnchair: "Export Lawnchair Database (.db)",
+    exportLawnchairBackup: "Export Lawnchair Backup (.lawnchairbackup)",
     helpLoadBackups: "Where to find backup files on your phone",
     helpHomeUpRestore: "How to restore this backup in Samsung Home Up",
     helpNovaRestore: "How to restore a Nova Launcher backup",
@@ -66,6 +72,9 @@ const en = {
     filterAria: "Filter apps by source",
     title: "App drawer",
     empty: "No apps match this filter.",
+    summaryAll: "Installed Apps in Backup ({count}) — drag any app onto a screen or dock",
+    summaryFiltered:
+      "Installed Apps in Backup ({shown} of {total}) — drag any app onto a screen or dock",
   },
 
   page: {
@@ -86,6 +95,16 @@ const en = {
     dragToEdge: "Drag to icon edges to push or swap",
     dropCenterFolder: "Drop on an icon's center for a folder",
     clickFolderToOpen: "Click any folder to open or edit",
+    referenceDragHint: "Drag any app or folder up into your Primary workspace",
+    referenceFolderHint: "Click any folder to inspect its contents",
+    referencePlacedHint: "Dimmed items are already placed on Primary",
+  },
+
+  drag: {
+    replace: "Replace",
+    folder: "Folder",
+    blocked: "Blocked",
+    unnamed: "Unnamed",
   },
 
   gridControls: {
@@ -127,6 +146,14 @@ const en = {
     resizeHandle: "Resize folder",
   },
 
+  folderResize: {
+    invalidSpan: "Folder size must be between 1×1 and {max}×{max}.",
+    stableBranch:
+      "This database comes from the Lawnchair stable build, which does not support spanning large folders. Use a large-folder PR build (PR #7558) database instead.",
+    outOfBounds: "Cannot fit {x}×{y}: it would exceed the {cols}×{rows} grid bounds.",
+    occupied: "Cannot fit {x}×{y}: that area is already occupied by another item.",
+  },
+
   grid: {
     summary: "Grid: {cols} × {rows} · Dock: {dock} slots · {pages}",
     page: "page",
@@ -134,6 +161,10 @@ const en = {
     rowsLabel: "Rows",
     colsLabel: "Columns",
     dockLabel: "Dock slots",
+    dockCaption: "Dock ({count} slots)",
+    edgeTopLabel: "Top row ({count} rows)",
+    edgeBottomLabel: "Bottom row ({count} rows)",
+    edgeColsLabel: "{count} cols",
   },
 
   saves: {
@@ -209,6 +240,10 @@ const en = {
     noOriginalDb: "Load a Lawnchair .db first to enable database export.",
     exportNeedsDb: "The original database bytes are required to rebuild the file.",
     exportDone: "Database exported as {filename}",
+    exportBackupHint:
+      "Rebuilds the .lawnchairbackup archive: only launcher.db is rewritten, all other entries are kept.",
+    exportNeedsBackup: "The original .lawnchairbackup bytes are required to rebuild the archive.",
+    exportBackupDone: "Backup exported as {filename}",
     exportStats: "{screens} pages · {folders} folders · {apps} apps · {dock} dock slots",
     pushSteps: "Push the database back to your phone",
     restartHint:
@@ -242,11 +277,36 @@ const en = {
 
   errors: {
     unsupportedFile:
-      "Choose a Nova (.novabackup), Samsung Home Up (.exml / .xml) or Lawnchair (launcher_*.db) backup file.",
+      "Choose a Nova (.novabackup), Samsung Home Up (.exml / .xml), Lawnchair (launcher_*.db or .lawnchairbackup), Microsoft Launcher (.zip) or Launcher Layout Studio (.json) backup file.",
     devExportFailed: "Dev server export failed ({status})",
     fetchFailed: "Failed to fetch {url} ({status})",
     dropRejected: "Cannot drop item at that position.",
     missingRoot: "Missing #root element",
+  },
+
+  dropRejections: {
+    "reference-not-on-primary": "Reference items are not on your Primary workspace.",
+    "folder-in-itself": "Cannot move a folder inside itself.",
+    "item-not-found": "Could not locate dragged item.",
+    "widget-in-folder": "Widgets cannot be placed inside folders.",
+    "nested-folder": "Folders cannot be nested inside another folder.",
+    "folder-missing": "Target folder no longer exists.",
+    "widget-in-dock": "Widgets cannot be placed in the dock.",
+    "item-not-in-folder": "This item cannot be added to a folder.",
+    "folder-on-dock-item": "Cannot create a folder on this dock item.",
+    "dock-full":
+      "Dock is full ({cols}/{cols} slots) — drop in the center to group into a folder, hold Shift to replace, or expand dock slots.",
+    "dock-no-free-slot": "No free dock slot available to push neighbors into.",
+    "page-missing": "Target page does not exist.",
+    "widget-in-folder-group": "Widgets cannot be grouped into folders.",
+    "widget-displace-no-space":
+      "No free space on Page {page} to displace widget \"{name}\" (hold Shift to replace it).",
+    "page-full":
+      "Page {page} is completely full — drop in the center to group into a folder, hold Shift to replace, or move to another page.",
+    "widget-overlap":
+      "Cannot overlap another widget on Page {page} — drop onto empty cells instead.",
+    "widget-not-enough-cells":
+      "Not enough free cells on Page {page} to fit this {x}×{y} widget.",
   },
 
   categories: {
@@ -300,6 +360,7 @@ const en = {
 
     homeupRestore: {
       title: "How to Restore a Samsung Home Up Bundle (.zip)",
+      bundleName: "Home Up Bundle (.zip)",
       introBefore: "Each exported",
       introMiddle: "contains two sibling folders with matching timestamps (Home Up requires the",
       introAfter: "preview card to display the backup in its Restore list):",
@@ -319,10 +380,21 @@ const en = {
       adbNoteBefore: "When you click",
       adbNoteAfter:
         ", a ready-to-copy adb push command dialog will pop up automatically with your exact exported filename filled in.",
+      runFromFolder:
+        "Run this from the folder where {filename} was saved to extract and push both the layout and its preview card onto your phone:",
+      usbSummary:
+        "Extract {filename} (with hidden files visible) and copy .AutoBackup and .AutoBackupPreview into Internal storage/Android/data/com.samsung.android.app.homestar/files/.",
+      applyHint:
+        "Then open Home Up → Home screen → Backup and Restore on your phone and tap the newest backup entry to apply.",
     },
 
     novaRestore: {
       title: "How to Restore a Nova Launcher Backup",
+      adbPush: "adb push",
+      exportPushHint:
+        "Push {filename} to your phone's Downloads folder via ADB (or copy via USB / Google Drive):",
+      exportRestoreHint:
+        "Then open Nova Settings → Backup & restore → Restore or manage backups and select {filename}.",
       step1Before: "Copy the exported",
       step1After: "file onto your Android phone (via USB, Google Drive, or",
       step2Before: "Open",

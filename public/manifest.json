@@ -1,6 +1,6 @@
 {
-  "short_name": "Nova Edit",
-  "name": "Nova Launcher Editor",
+  "short_name": "Lawnchair Editor",
+  "name": "Lawnchair Layout Editor",
   "icons": [
     {
       "src": "icon.png",
@@ -10,6 +10,6 @@
   ],
   "start_url": ".",
   "display": "standalone",
-  "theme_color": "#000000",
-  "background_color": "#ffffff"
+  "theme_color": "#0b0d11",
+  "background_color": "#0b0d11"
 }

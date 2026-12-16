@@ -229,7 +229,7 @@ const HelpBody: React.FC<{ topic: HelpTopic }> = ({ topic }) => {
       <>
         <HomeUpInstallNote />
         <p className="mb-2">
-          {t("help.homeupRestore.introBefore")} <strong>Home Up Bundle (.zip)</strong>{" "}
+          {t("help.homeupRestore.introBefore")} <strong>{t("help.homeupRestore.bundleName")}</strong>{" "}
           {t("help.homeupRestore.introMiddle")} <code>.png</code>{" "}
           {t("help.homeupRestore.introAfter")}
         </p>
@@ -264,7 +264,7 @@ const HelpBody: React.FC<{ topic: HelpTopic }> = ({ topic }) => {
 
         <h6 className="fw-bold text-info">{t("help.homeupRestore.adbHeading")}</h6>
         <p className="mb-0">
-          {t("help.homeupRestore.adbNoteBefore")} <strong>Export Home Up Bundle (.zip)</strong>
+          {t("help.homeupRestore.adbNoteBefore")} <strong>{t("actions.exportHomeUp")}</strong>
           {t("help.homeupRestore.adbNoteAfter")}
         </p>
       </>
@@ -276,7 +276,7 @@ const HelpBody: React.FC<{ topic: HelpTopic }> = ({ topic }) => {
       <ol className="ps-3 mb-0">
         <li>
           {t("help.novaRestore.step1Before")} <code>.novabackup</code>{" "}
-          {t("help.novaRestore.step1After")} <code>adb push</code>).
+          {t("help.novaRestore.step1After")} <code>{t("help.novaRestore.adbPush")}</code>).
         </li>
         <li>
           {t("help.novaRestore.step2Before")}{" "}
@@ -353,20 +353,14 @@ const HelpModal: React.FC<HelpModalProps> = ({ topic, exportInfo, onClose }) => 
             </div>
           )}
           <p className="mb-2">
-            Run this from the folder where <code>{exportInfo.filename}</code> was saved to extract
-            and push both the layout and its preview card onto your phone:
+            {t("help.homeupRestore.runFromFolder", { filename: exportInfo.filename })}
           </p>
           <ShellCommandSwitcher commands={cmds} />
           <div className="mt-3 mb-2">
-            <strong>Or via USB File Transfer:</strong> Extract <code>{exportInfo.filename}</code>{" "}
-            (with hidden files visible) and copy <code>.AutoBackup</code> and{" "}
-            <code>.AutoBackupPreview</code> into{" "}
-            <code>Internal storage/Android/data/com.samsung.android.app.homestar/files/</code>.
+            <strong>{t("help.homeupRestore.usbHeading")}</strong>{" "}
+            {t("help.homeupRestore.usbSummary", { filename: exportInfo.filename })}
           </div>
-          <p className="mb-0 text-info">
-            Then open <strong>Home Up → Home screen → Backup and Restore</strong> on your phone and
-            tap the newest backup entry to apply!
-          </p>
+          <p className="mb-0 text-info">{t("help.homeupRestore.applyHint")}</p>
         </>
       );
     } else if (exportInfo.target === "lawnchair") {
@@ -392,14 +386,11 @@ const HelpModal: React.FC<HelpModalProps> = ({ topic, exportInfo, onClose }) => 
             </div>
           )}
           <p className="mb-2">
-            Push <code>{exportInfo.filename}</code> to your phone&rsquo;s Downloads folder via ADB
-            (or copy via USB / Google Drive):
+            {t("help.novaRestore.exportPushHint", { filename: exportInfo.filename })}
           </p>
           <ShellCommandSwitcher commands={cmds} />
           <p className="mt-2 mb-0">
-            Then open{" "}
-            <strong>Nova Settings → Backup &amp; restore → Restore or manage backups</strong> and
-            select <code>{exportInfo.filename}</code>.
+            {t("help.novaRestore.exportRestoreHint", { filename: exportInfo.filename })}
           </p>
         </>
       );

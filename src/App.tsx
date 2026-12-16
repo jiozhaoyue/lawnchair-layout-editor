@@ -2,10 +2,8 @@ import JSZip from "jszip";
 import React, { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
   addBlankScreen,
-  applyExternalAppMetadata,
   AUTOSAVE_SLOT_ID,
   buildEffectiveFolderDisplayConfig,
-  collectMissingMetadataPackages,
   collectPersonalPackages,
   collectPlacedAppKeys,
   convertLayout,
@@ -15,21 +13,22 @@ import {
   deleteSavedWorkspace,
   enrichLayoutIcons,
   evaluateDropOutcome,
-  fetchMissingPlayStoreMetadata,
   formatBackupDate,
   formatRelativeTimeAgo,
   getSavedWorkspace,
   hydrateExternalIconBytesForExport,
   inferBackupTimestamp,
   listSavedWorkspaces,
+  parseLawnchairBackup,
+  parseLauncherStudioJson,
+  parseMicrosoftLauncherBackup,
   parseNovaBackup,
   parseSamsungFolderGrid,
   parseSamsungXml,
   putSavedWorkspace,
   parseLawnchairDb,
+  rebuildLawnchairBackup,
   openSqlite,
-  readAutoFetchPlayPreference,
-  readCachedPlayStoreMetadata,
   removeScreen,
   renameFolder,
   resizeFolder,
@@ -42,14 +41,12 @@ import {
   serializeSamsungXml,
   unwrapSingleItemFolder,
   validateLayoutFits,
-  writeAutoFetchPlayPreference,
   type ConversionWarning,
   type DockEdge,
   type GridEdge,
   type LauncherLayout,
   type LayoutItem,
   type NovaFolderStyle,
-  type PlayAppResolvedEntry,
   type SamsungFolderGrid,
   type SavedExportPreferences,
   type SavedWorkspaceRecord,
@@ -69,7 +66,8 @@ import {
 } from "./components/PointerDragLayer";
 
 type LoadState = "idle" | "loading" | "loaded";
-type PanelTab = "samsung" | "nova" | "lawnchair" | "save";
+type LauncherTab = "samsung" | "nova";
+type PanelTab = LauncherTab | "lawnchair" | "save";
 
 const SAMSUNG_DEFAULT_PREVIEW_COLS = 3 as const;
 
@@ -143,12 +141,40 @@ export function groupConversionWarnings(
 }
 
 async function parseBackupBytes(bytes: Uint8Array, filename: string): Promise<LauncherLayout> {
-  const extension = filename.toLowerCase().split(".").pop();
-  if (extension === "novabackup" || extension === "zip") {
+  const lower = filename.toLowerCase();
+  const extension = lower.split(".").pop();
+
+  // Lawnchair 15/16 备份包（ZIP：launcher.db + info.pb + prefs.xml）
+  if (extension === "lawnchairbackup") {
+    const parsed = await parseLawnchairBackup(bytes, filename);
+    return {
+      ...parsed.layout,
+      lawnchairBackupBytes: bytes,
+      lawnchairBackupDbMember: parsed.dbMemberName,
+    };
+  }
+
+  // Microsoft Launcher 备份 ZIP（<name>/launcher_backup_main.bak 扁平 JSON）
+  if (extension === "zip") {
+    const zip = await JSZip.loadAsync(bytes);
+    const names = Object.keys(zip.files);
+    if (names.some((n) => /(^|\/)launcher_backup_main\.bak$/i.test(n))) {
+      return parseMicrosoftLauncherBackup(bytes);
+    }
     return parseNovaBackup(bytes);
   }
+
+  if (extension === "novabackup") {
+    return parseNovaBackup(bytes);
+  }
+
+  // Launcher Layout Studio JSON
+  if (extension === "json") {
+    return parseLauncherStudioJson(new TextDecoder().decode(bytes));
+  }
+
   // Lawnchair 桌面数据库（launcher_<行>_<列>_<热座>.db）
-  if (extension === "db" || filename.toLowerCase().startsWith("launcher_")) {
+  if (extension === "db" || lower.startsWith("launcher_")) {
     const db = await openSqlite(bytes);
     try {
       const layout = parseLawnchairDb(filename, db);
@@ -207,25 +233,6 @@ async function saveOrDownloadBlob(
   return savedPath;
 }
 
-function stripPlayStoreCachedMetadata(
-  item: LayoutItem,
-  playMetadataMap: ReadonlyMap<string, PlayAppResolvedEntry>,
-): LayoutItem {
-  if (item.kind === "folder") {
-    return {
-      ...item,
-      children: item.children.map((child) => stripPlayStoreCachedMetadata(child, playMetadataMap)),
-    };
-  }
-  const cached = item.packageName ? playMetadataMap.get(item.packageName) : undefined;
-  if (cached?.iconUrl && item.iconUrl === cached.iconUrl) {
-    const copy = { ...item };
-    delete copy.iconUrl;
-    return copy;
-  }
-  return item;
-}
-
 const CompatibilityNotesBox: React.FC<{ warnings: ConversionWarning[] }> = ({ warnings }) => {
   const { t } = useI18n();
   const groups = useMemo(
@@ -280,8 +287,8 @@ const App: React.FC = () => {
   const toastTimerRef = useRef<number | undefined>(undefined);
 
   // Panel tabs: Nova Export, Samsung Export, Lawnchair Database, or Save Snapshot
-  const [panelTab, setPanelTab] = useState<PanelTab>("nova");
-  const [lastLauncherTab, setLastLauncherTab] = useState<"samsung" | "nova">("nova");
+  const [panelTab, setPanelTab] = useState<PanelTab>("lawnchair");
+  const [lastLauncherTab, setLastLauncherTab] = useState<LauncherTab>("nova");
 
   // Samsung target settings (note: closed folder icon preview is fixed at 3×3 in One UI Home; `.exml` does not store Home Up's preview override)
   const [keepWidgets, setKeepWidgets] = useState(true);
@@ -303,21 +310,6 @@ const App: React.FC = () => {
   const [manualSaveName, setManualSaveName] = useState("");
   const [lastAutosavedAt, setLastAutosavedAt] = useState<number | undefined>();
   const skipNextAutosaveRef = useRef(false);
-
-  // Shared Google Play Store `{ title, iconUrl }` mapping cache (`localStorage`) + persistent opt-in toggle
-  const [playMetadataMap, setPlayMetadataMap] = useState<Map<string, PlayAppResolvedEntry>>(() =>
-    readCachedPlayStoreMetadata(),
-  );
-  const [autoFetchPlayIcons, setAutoFetchPlayIcons] = useState<boolean>(() =>
-    readAutoFetchPlayPreference(),
-  );
-  const [playFetchProgress, setPlayFetchProgress] = useState<{
-    done: number;
-    total: number;
-  } | null>(null);
-  const playFetchAbortRef = useRef<AbortController | null>(null);
-  const transientFailedPlayPackagesRef = useRef<Set<string>>(new Set());
-  const [playFetchRunTick, setPlayFetchRunTick] = useState<number>(0);
 
   // Dev-only state
   const [devFixtures, setDevFixtures] = useState<DevBackupFixture[]>([]);
@@ -368,8 +360,7 @@ const App: React.FC = () => {
     }
   };
 
-  // Cross-enrich icons AND human-readable app titles across both loaded backups, then dynamically
-  // overlay cached Play Store metadata so `rawPrimaryLayout` & `rawDonorLayout` stay lean in saves!
+  // Cross-enrich icons AND human-readable app titles across both loaded backups.
   const crossEnrichedPrimary = useMemo(
     () => (rawPrimaryLayout ? enrichLayoutIcons(rawPrimaryLayout, rawDonorLayout) : undefined),
     [rawPrimaryLayout, rawDonorLayout],
@@ -379,40 +370,12 @@ const App: React.FC = () => {
     [rawDonorLayout, rawPrimaryLayout],
   );
 
-  const primaryLayout = useMemo(
-    () =>
-      crossEnrichedPrimary
-        ? applyExternalAppMetadata(crossEnrichedPrimary, playMetadataMap)
-        : undefined,
-    [crossEnrichedPrimary, playMetadataMap],
-  );
-
-  const donorLayout = useMemo(
-    () =>
-      crossEnrichedDonor
-        ? applyExternalAppMetadata(crossEnrichedDonor, playMetadataMap)
-        : undefined,
-    [crossEnrichedDonor, playMetadataMap],
-  );
-
-  const baseUnknownPackages = useMemo(
-    () => collectMissingMetadataPackages(crossEnrichedPrimary, crossEnrichedDonor),
-    [crossEnrichedPrimary, crossEnrichedDonor],
-  );
-
-  const unresolvedPlayPackages = useMemo(
-    () => collectMissingMetadataPackages(primaryLayout, donorLayout, playMetadataMap),
-    [primaryLayout, donorLayout, playMetadataMap],
-  );
-
-  const showPlayResolveRow =
-    unresolvedPlayPackages.length > 0 ||
-    playFetchProgress !== null ||
-    (autoFetchPlayIcons && baseUnknownPackages.length > 0);
+  const primaryLayout = crossEnrichedPrimary;
+  const donorLayout = crossEnrichedDonor;
 
   const placedPrimaryKeys = useMemo(() => collectPlacedAppKeys(primaryLayout), [primaryLayout]);
 
-  const activeTargetLauncher: "samsung" | "nova" =
+  const activeTargetLauncher: LauncherTab =
     panelTab === "save" || panelTab === "lawnchair" ? lastLauncherTab : panelTab;
 
   const primaryFolderDisplay = useMemo(
@@ -440,7 +403,10 @@ const App: React.FC = () => {
     if (!donorLayout) return primaryFolderDisplay;
     const dGrid = parseSamsungFolderGrid(donorLayout.grid.folderGrid ?? "3X4").normalized;
     return buildEffectiveFolderDisplayConfig({
-      targetFormat: donorLayout.sourceFormat,
+      targetFormat:
+        donorLayout.sourceFormat === "samsung" || donorLayout.sourceFormat === "nova"
+          ? donorLayout.sourceFormat
+          : "lawnchair",
       samsungFolderGrid: dGrid,
       samsungPreviewCols: SAMSUNG_DEFAULT_PREVIEW_COLS,
       novaStyle: donorLayout.grid.novaFolderStyle ?? "WINDOW",
@@ -466,9 +432,7 @@ const App: React.FC = () => {
         fileLastModified,
         parsed.backupTimestamp,
       );
-      transientFailedPlayPackagesRef.current.clear();
       if (slot === "primary") {
-        playFetchAbortRef.current?.abort();
         setRawPrimaryLayout(parsed);
         setPrimaryFilename(filename);
         setPrimaryBackupTimestamp(parsedTimestamp);
@@ -476,7 +440,9 @@ const App: React.FC = () => {
         setIsDirty(false);
         setLastAutosavedAt(undefined);
         setPanelTab(parsed.sourceFormat);
-        setLastLauncherTab(parsed.sourceFormat);
+        if (parsed.sourceFormat === "samsung" || parsed.sourceFormat === "nova") {
+          setLastLauncherTab(parsed.sourceFormat);
+        }
         syncFolderSettingsFromParsedLayout(parsed);
         if (openFolderModal?.origin === "primary") setOpenFolderModal(null);
       } else {
@@ -516,8 +482,6 @@ const App: React.FC = () => {
   };
 
   const restoreSavedRecord = (record: SavedWorkspaceRecord): void => {
-    transientFailedPlayPackagesRef.current.clear();
-    playFetchAbortRef.current?.abort();
     skipNextAutosaveRef.current = true;
     setIsDirty(false);
     setRawPrimaryLayout(record.layout);
@@ -544,7 +508,9 @@ const App: React.FC = () => {
     if (record.exportPrefs) {
       const p = record.exportPrefs;
       setPanelTab(p.exportTab);
-      setLastLauncherTab(p.exportTab);
+      if (p.exportTab === "samsung" || p.exportTab === "nova") {
+        setLastLauncherTab(p.exportTab);
+      }
       setKeepWidgets(p.keepWidgets);
       setIncludeDrawerFolders(p.includeDrawerFolders);
       setIncludeDrawerTabs(p.includeDrawerTabs);
@@ -557,7 +523,9 @@ const App: React.FC = () => {
       setNovaFolderPreviewModified(Boolean(p.novaFolderPreviewModified));
     } else {
       setPanelTab(record.layout.sourceFormat);
-      setLastLauncherTab(record.layout.sourceFormat);
+      if (record.layout.sourceFormat === "samsung" || record.layout.sourceFormat === "nova") {
+        setLastLauncherTab(record.layout.sourceFormat);
+      }
       syncFolderSettingsFromParsedLayout(record.layout);
     }
     setLastAutosavedAt(record.updatedAt);
@@ -679,7 +647,6 @@ const App: React.FC = () => {
     void init();
     return () => {
       cancelled = true;
-      playFetchAbortRef.current?.abort();
     };
   }, []);
 
@@ -979,6 +946,44 @@ const App: React.FC = () => {
     }
   };
 
+  /**
+   * 导出 Lawnchair 15/16 `.lawnchairbackup` 备份包：
+   * 以原备份 ZIP 为模板，只替换 `launcher.db`（重写 favorites），其余成员原样保留。
+   */
+  const exportLawnchairBackup = async (): Promise<void> => {
+    const originalBackup = rawPrimaryLayout?.lawnchairBackupBytes;
+    if (!rawPrimaryLayout || !originalBackup) {
+      showToast(t("lawnchair.exportNeedsBackup"), "warning");
+      return;
+    }
+    try {
+      const zip = await JSZip.loadAsync(originalBackup);
+      const member = rawPrimaryLayout.lawnchairBackupDbMember ?? "launcher.db";
+      const dbBytes = await zip.file(member)!.async("uint8array");
+      const db = await openSqlite(dbBytes);
+      let result: { bytes: Uint8Array; stats: ReturnType<typeof serializeLawnchairDb>["stats"] };
+      try {
+        result = serializeLawnchairDb(db, rawPrimaryLayout);
+      } finally {
+        db.close();
+      }
+      const outBytes = await rebuildLawnchairBackup(originalBackup, result.bytes, member);
+      const base = (primaryFilename || "backup").replace(/\.lawnchairbackup$/i, "");
+      const filename = `${base}.lawnchairbackup`;
+      const savedDevPath = await saveOrDownloadBlob(
+        new Blob([outBytes as unknown as BlobPart], {
+          type: "application/zip",
+        }),
+        filename,
+        saveToDevServer,
+      );
+      setExportModalInfo({ target: "lawnchair", filename, savedDevPath });
+      showToast(t("lawnchair.exportBackupDone", { filename }), "success");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : String(caught));
+    }
+  };
+
   const clearDragState = (): void => {
     setDragSession(null);
     setHoverTarget(null);
@@ -1008,6 +1013,19 @@ const App: React.FC = () => {
     setHoverTarget(null);
   };
 
+  const resolveDropRejectionMessage = (
+    code: string | undefined,
+    params: Record<string, string | number> | undefined,
+    fallbackReason: string | undefined,
+  ): string => {
+    if (code) {
+      const key = `dropRejections.${code}` as Parameters<typeof t>[0];
+      const translated = t(key, params);
+      if (translated && translated !== key) return translated;
+    }
+    return fallbackReason || t("errors.dropRejected");
+  };
+
   const handleCommitDrag = (
     finalSession: PointerDragSession,
     finalHover: HoverTargetState | null,
@@ -1016,7 +1034,14 @@ const App: React.FC = () => {
     if (!primaryLayout || !rawPrimaryLayout) return;
 
     if (finalHover && !finalHover.allowed) {
-      showToast(finalHover.rejectionReason || t("errors.dropRejected"), "warning");
+      showToast(
+        resolveDropRejectionMessage(
+          finalHover.rejectionCode,
+          finalHover.rejectionParams,
+          finalHover.rejectionReason,
+        ),
+        "warning",
+      );
       return;
     }
 
@@ -1038,14 +1063,18 @@ const App: React.FC = () => {
     const dragSource =
       finalSession.origin === "primary"
         ? ({ origin: "primary", itemId: finalSession.item.id } as const)
-        : ({
-            origin: "donor",
-            item: stripPlayStoreCachedMetadata(finalSession.item, playMetadataMap),
-          } as const);
+        : ({ origin: "donor", item: finalSession.item } as const);
     const outcome = evaluateDropOutcome(rawPrimaryLayout, dragSource, resolved);
 
     if (!outcome.accepted) {
-      showToast(outcome.rejectionReason || t("errors.dropRejected"), "warning");
+      showToast(
+        resolveDropRejectionMessage(
+          outcome.rejectionCode,
+          outcome.rejectionParams,
+          outcome.rejectionReason,
+        ),
+        "warning",
+      );
       return;
     }
 
@@ -1086,7 +1115,23 @@ const App: React.FC = () => {
       if (!prev) return prev;
       const result = resizeFolder(prev, folderId, spanX, spanY, prev.lawnchairBranch);
       if (!result.ok) {
-        if (result.reason) showToast(result.reason, "warning");
+        const p = result.params ?? {};
+        const message =
+          result.code === "invalid-span"
+            ? t("folderResize.invalidSpan", { max: p.max ?? 3 })
+            : result.code === "stable-branch"
+              ? t("folderResize.stableBranch")
+              : result.code === "out-of-bounds"
+                ? t("folderResize.outOfBounds", {
+                    x: p.x ?? spanX,
+                    y: p.y ?? spanY,
+                    cols: p.cols ?? prev.grid.cols,
+                    rows: p.rows ?? prev.grid.rows,
+                  })
+                : result.code === "occupied"
+                  ? t("folderResize.occupied", { x: p.x ?? spanX, y: p.y ?? spanY })
+                  : (result.reason ?? t("errors.dropRejected"));
+        showToast(message, "warning");
         return prev;
       }
       setHasUserLoadedPrimary(true);
@@ -1103,92 +1148,6 @@ const App: React.FC = () => {
     setPanelTab(tab);
     setLastLauncherTab(tab);
   };
-
-  const handleToggleAutoFetchPlayIcons = (enabled: boolean): void => {
-    transientFailedPlayPackagesRef.current.clear();
-    setAutoFetchPlayIcons(enabled);
-    writeAutoFetchPlayPreference(enabled);
-    if (!enabled) {
-      playFetchAbortRef.current?.abort();
-      playFetchAbortRef.current = null;
-      setPlayFetchProgress(null);
-    }
-  };
-
-  useEffect(() => {
-    if (!autoFetchPlayIcons) {
-      playFetchAbortRef.current?.abort();
-      playFetchAbortRef.current = null;
-      setPlayFetchProgress(null);
-      return;
-    }
-    if (playFetchAbortRef.current !== null) return;
-
-    const packagesToFetch = unresolvedPlayPackages.filter(
-      (pkg) => !transientFailedPlayPackagesRef.current.has(pkg),
-    );
-    if (packagesToFetch.length === 0) return;
-
-    const controller = new AbortController();
-    playFetchAbortRef.current = controller;
-    setPlayFetchProgress({ done: 0, total: packagesToFetch.length });
-
-    void (async () => {
-      try {
-        const summary = await fetchMissingPlayStoreMetadata(packagesToFetch, {
-          signal: controller.signal,
-          onProgress: (done, total, _entry, batch) => {
-            if (controller.signal.aborted) return;
-            setPlayFetchProgress({ done, total });
-            if (batch.length > 0) {
-              setPlayMetadataMap((prev) => {
-                const next = new Map(prev);
-                for (const item of batch) {
-                  next.set(item.packageName, item);
-                }
-                return next;
-              });
-            }
-          },
-        });
-
-        if (!controller.signal.aborted) {
-          if (summary.entries.size > 0) {
-            setPlayMetadataMap((prev) => {
-              const next = new Map(prev);
-              for (const [pkg, entry] of summary.entries) {
-                next.set(pkg, entry);
-              }
-              return next;
-            });
-          }
-
-          for (const pkg of packagesToFetch) {
-            if (!summary.entries.has(pkg)) {
-              transientFailedPlayPackagesRef.current.add(pkg);
-            }
-          }
-
-          if (summary.foundCount > 0) {
-            showToast(
-              summary.foundCount === 1
-                ? t("play.resolvedOne", { count: summary.foundCount })
-                : t("play.resolved", { count: summary.foundCount }),
-              "success",
-            );
-          } else if (summary.transientErrorCount > 0) {
-            showToast(t("play.unreachable"), "warning");
-          }
-        }
-      } finally {
-        if (playFetchAbortRef.current === controller) {
-          playFetchAbortRef.current = null;
-          setPlayFetchProgress(null);
-          setPlayFetchRunTick((t) => t + 1);
-        }
-      }
-    })();
-  }, [autoFetchPlayIcons, unresolvedPlayPackages, playFetchRunTick]);
 
   return (
     <div id="page-home">
@@ -1234,7 +1193,7 @@ const App: React.FC = () => {
           </button>
         </div>
 
-        {import.meta.env.DEV && devFixtures.length > 0 && (
+        {import.meta.env.DEV && (
           <details className="dev-fixtures-drawer mt-3">
             <summary>{t("dev.fixtures")}</summary>
             <div className="dev-fixtures-controls">
@@ -1290,7 +1249,7 @@ const App: React.FC = () => {
       {primaryLayout && (
         <>
           {/* Export & Save Panel with Brand Icons & Launcher-Specific Folder Controls */}
-          <div className={`export-panel card ${showPlayResolveRow ? "mb-3" : "mb-4"}`}>
+          <div className="export-panel card mb-4">
             <div className="export-tabs-header">
               <div className="btn-group flex-wrap" role="tablist" aria-label={t("tabs.groupLabel")}>
                 <button
@@ -1541,7 +1500,30 @@ const App: React.FC = () => {
 
             {panelTab === "lawnchair" && (
               <div className="export-tab-body">
-                {primaryLayout.lawnchairDbBytes ? (
+                {primaryLayout.lawnchairBackupBytes ? (
+                  <>
+                    <p className="mb-2 text-muted small">{t("lawnchair.exportBackupHint")}</p>
+                    <div className="export-buttons-row">
+                      <button
+                        className="btn btn-primary"
+                        type="button"
+                        onClick={exportLawnchairBackup}
+                      >
+                        <i className="fas fa-download me-2" aria-hidden="true" />
+                        {t("actions.exportLawnchairBackup")}
+                      </button>
+                      <button
+                        type="button"
+                        className="help-icon-btn"
+                        onClick={() => setHelpTopic("lawnchair-push")}
+                        title={t("actions.helpLawnchairExport")}
+                        aria-label={t("actions.helpLawnchairExport")}
+                      >
+                        <i className="fas fa-question" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </>
+                ) : primaryLayout.lawnchairDbBytes ? (
                   <>
                     <p className="mb-2 text-muted small">{t("lawnchair.exportHint")}</p>
                     <div className="folder-settings-row mb-3">
@@ -1617,52 +1599,6 @@ const App: React.FC = () => {
             )}
           </div>
 
-          {showPlayResolveRow && (
-            <div className="play-resolve-row mb-3">
-              <div className="play-resolve-pill">
-                <div className="form-check form-switch mb-0">
-                  <input
-                    className="form-check-input"
-                    type="checkbox"
-                    role="switch"
-                    id="autoFetchPlayIconsSwitch"
-                    checked={autoFetchPlayIcons}
-                    onChange={(e) => handleToggleAutoFetchPlayIcons(e.target.checked)}
-                  />
-                  <label
-                    className="form-check-label play-resolve-label"
-                    htmlFor="autoFetchPlayIconsSwitch"
-                  >
-                    <i className="fas fa-globe me-1" aria-hidden="true" />
-                    {t("actions.resolveUnknownOnline")}
-                    {playFetchProgress !== null ? (
-                      <span className="play-resolve-progress ms-1">
-                        <i className="fas fa-circle-notch fa-spin me-1" aria-hidden="true" />
-                        {t("play.resolving", {
-                          done: playFetchProgress.done,
-                          total: playFetchProgress.total,
-                        })}
-                      </span>
-                    ) : unresolvedPlayPackages.length > 0 ? (
-                      <span className="play-resolve-missing-badge ms-1">
-                        {t("play.unknownCount", { count: unresolvedPlayPackages.length })}
-                      </span>
-                    ) : null}
-                  </label>
-                </div>
-                <button
-                  type="button"
-                  className="help-icon-btn help-icon-btn-sm"
-                  onClick={() => setHelpTopic("play-icons")}
-                  title={t("actions.helpPlayIcons")}
-                  aria-label={t("actions.helpPlayIcons")}
-                >
-                  <i className="fas fa-question" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
-          )}
-
           {/* Row 1: Primary Editable Workspace */}
           <section className="workspace-section workspace-primary">
             <div className="workspace-banner">
@@ -1671,7 +1607,11 @@ const App: React.FC = () => {
                   {hasUserLoadedPrimary ? t("banners.primaryWorkspace") : t("banners.samplePreview")}
                 </span>
                 <span className={`format-badge format-${primaryLayout.sourceFormat}`}>
-                  {primaryLayout.sourceFormat === "nova" ? "Nova" : "Samsung"}
+                  {primaryLayout.sourceFormat === "nova"
+                    ? "Nova"
+                    : primaryLayout.sourceFormat === "samsung"
+                      ? "Samsung"
+                      : "Lawnchair"}
                 </span>
                 {primaryLayout.lawnchairBranch && (
                   <span
@@ -1733,7 +1673,11 @@ const App: React.FC = () => {
                     {t("banners.referenceBackup")}
                   </span>
                   <span className={`format-badge format-${donorLayout.sourceFormat}`}>
-                    {donorLayout.sourceFormat === "nova" ? "Nova" : "Samsung"}
+                    {donorLayout.sourceFormat === "nova"
+                      ? "Nova"
+                      : donorLayout.sourceFormat === "samsung"
+                        ? "Samsung"
+                        : "Lawnchair"}
                   </span>
                   <strong className="workspace-filename">
                     {donorFilename || donorLayout.sourceFormat}

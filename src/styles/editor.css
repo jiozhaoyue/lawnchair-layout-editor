@@ -1,3 +1,9 @@
+/* ============================================================
+   编辑器画布：页面矩阵、网格边缘控件、桌面/热座、拖放反馈、
+   文件夹弹窗、应用抽屉、拖拽幽灵。
+   颜色全部走 variables.css 的令牌。
+   ============================================================ */
+
 .pages-view {
   display: flex;
   flex-direction: column;
@@ -5,52 +11,49 @@
   width: 100%;
 }
 
+/* ---------- 手势提示 ---------- */
+
 .editor-gesture-hint {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 16px;
-  font-size: 12.5px;
-  color: #475569;
-  margin-bottom: 10px;
-  min-height: 36px;
   align-items: center;
-
-  & kbd {
-    background: #1e293b;
-    color: #f8fafc;
-    padding: 1px 6px;
-    border-radius: 4px;
-    font-size: 11px;
-  }
+  gap: 6px 18px;
+  min-height: 30px;
+  margin-bottom: 12px;
+  font-size: 12px;
+  color: var(--text-tertiary);
 }
 
 .trash-drop-zone {
-  width: 100%;
-  max-width: 680px;
-  min-height: 36px;
-  margin-bottom: 10px;
-  padding: 6px 16px;
-  border-radius: 8px;
-  border: 2px dashed #ef4444;
-  background: #fef2f2;
-  color: #b91c1c;
-  font-size: 13px;
-  font-weight: 600;
   display: flex;
   align-items: center;
   justify-content: center;
+  width: 100%;
+  max-width: 640px;
+  min-height: 34px;
+  margin-bottom: 12px;
+  padding: 6px 16px;
+  border-radius: var(--radius-md);
+  border: 1.5px dashed var(--danger-border);
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 13px;
+  font-weight: 500;
   transition:
-    background-color 0.12s ease,
-    transform 0.12s ease;
+    background-color var(--transition-fast),
+    color var(--transition-fast),
+    transform var(--transition-fast);
 
   &.trash-hovered {
-    background: #ef4444;
-    color: #ffffff;
+    background: var(--danger);
+    color: #1a0d0d;
     border-style: solid;
-    transform: scale(1.02);
+    transform: scale(1.01);
   }
 }
+
+/* ---------- 工作区矩阵与边缘控件 ---------- */
 
 .workspace-matrix {
   display: inline-flex;
@@ -67,12 +70,11 @@
   max-width: 100%;
 }
 
-/* Visual Edge +/- Resize Bars */
 .grid-edge-bar {
-  background: #f1f5f9;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  color: #334155;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  color: var(--text-tertiary);
   user-select: none;
 }
 
@@ -81,9 +83,9 @@
   flex-direction: row;
   justify-content: space-between;
   align-items: center;
-  padding: 4px 10px;
-  margin: 6px 0;
   width: 100%;
+  margin: 8px 0;
+  padding: 4px 10px;
 }
 
 .grid-edge-vertical {
@@ -91,45 +93,48 @@
   flex-direction: column;
   justify-content: space-between;
   align-items: center;
-  padding: 10px 4px;
   flex-shrink: 0;
+  padding: 10px 4px;
 }
 
 .edge-label {
-  font-size: 12px;
-  font-weight: 600;
-  color: #475569;
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--text-tertiary);
 }
 
 .edge-label-vertical {
   writing-mode: vertical-rl;
   text-orientation: mixed;
-  font-size: 12px;
-  font-weight: 600;
-  color: #475569;
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--text-tertiary);
 }
 
 .edge-btn {
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
-  border: 1px solid #94a3b8;
-  background: #ffffff;
-  color: #0f172a;
-  font-size: 12px;
-  line-height: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-default);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-size: 11px;
+  line-height: 1;
   cursor: pointer;
   transition:
-    background-color 0.12s ease,
-    border-color 0.12s ease;
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
 
   &:hover:not(:disabled) {
-    background: #e0f2fe;
-    border-color: #0284c7;
-    color: #0369a1;
+    background: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: var(--accent);
   }
 
   &:disabled {
@@ -138,23 +143,23 @@
   }
 }
 
-/* Multi-Screen Side-by-Side Strip */
+/* ---------- 多页画布 ---------- */
+
 .screens-strip {
   display: flex;
   flex-direction: row;
   align-items: flex-start;
-  gap: 16px;
+  gap: 18px;
   overflow-x: auto;
   max-width: calc(100vw - 140px);
-  padding: 4px 2px 8px;
+  padding: 4px 2px 10px;
   scroll-behavior: smooth;
 }
 
 @media (max-width: 768px) {
   .screens-strip {
-    max-width: calc(100vw - 96px);
-    /* 画布比视口宽是设计允许的，必须保持可横向滚动；
-       若改成 hidden 且居中，超宽的首屏会向两侧溢出到 body。 */
+    max-width: calc(100vw - 88px);
+    /* 画布比视口宽是设计允许的，必须保持可横向滚动 */
     justify-content: flex-start;
     overflow-x: auto;
   }
@@ -164,116 +169,124 @@
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18);
-  border: 1px solid #334155;
+  border: 1px solid var(--border-default);
+  box-shadow: var(--shadow-md);
+  background: var(--bg-card);
 }
 
 .screen-frame-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 5px 12px;
-  background: #1e293b;
-  color: #e2e8f0;
-  font-size: 12px;
+  padding: 6px 12px;
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-size: 11.5px;
   font-weight: 600;
+  letter-spacing: 0.02em;
 }
 
 .screen-home-badge {
   margin-left: 6px;
   padding: 1px 6px;
-  border-radius: 999px;
-  background: #0284c7;
-  color: #ffffff;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
   font-size: 10px;
+  font-weight: 600;
   text-transform: uppercase;
 }
 
 .screen-delete-btn {
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--danger-border);
   background: transparent;
-  border: 1px solid #ef4444;
-  color: #fca5a5;
-  border-radius: 4px;
+  color: var(--danger);
   font-size: 11px;
-  padding: 1px 6px;
   cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast);
 
   &:hover {
-    background: #ef4444;
-    color: #ffffff;
+    background: var(--danger);
+    color: #1a0d0d;
   }
 }
+
+/* ---------- 桌面与热座 ---------- */
 
 .desktop-container {
   background-size: cover;
   background-position: center;
-
-  & .desktop-container-overlay {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding: 14px;
-    background-color: rgba(15, 23, 42, 0.36);
-  }
 }
 
-/* Dock Band + Left/Right Slot Buttons */
+.desktop-container-overlay {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 14px;
+  background-color: rgba(8, 10, 14, 0.62);
+}
+
 .dock-band {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  margin-top: 8px;
+  margin-top: 10px;
 }
 
 .dock-edge-controls {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  background: #f1f5f9;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
   padding: 6px 4px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
 }
 
 .dock-surface {
   background-size: cover;
   background-position: bottom center;
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
-  border: 1px solid #334155;
-  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.16);
+  border: 1px solid var(--border-default);
+  box-shadow: var(--shadow-md);
 }
 
 .dock-surface-overlay {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 6px 14px 8px;
-  background-color: rgba(15, 23, 42, 0.52);
+  padding: 8px 14px 10px;
+  background-color: rgba(8, 10, 14, 0.62);
 }
 
 .grid-dock-arrow {
-  width: 100%;
   display: flex;
   justify-content: center;
+  width: 100%;
   margin-bottom: 4px;
 
   & i {
-    color: rgba(255, 255, 255, 0.75);
-    font-size: 11px;
+    color: var(--text-tertiary);
+    font-size: 10px;
   }
 }
 
 .dock-caption {
-  font-size: 11px;
-  color: rgba(226, 232, 240, 0.8);
   margin-top: 4px;
+  font-size: 11px;
+  color: var(--text-secondary);
 }
 
-/* Grid Cell Slots & Drag Feedback */
+/* ---------- 网格格子与拖放反馈 ---------- */
+
 .desktop-grid {
   flex-shrink: 0;
 }
@@ -281,147 +294,113 @@
 .grid-cell-slot {
   position: absolute;
   box-sizing: border-box;
-  border: 1px dashed rgba(255, 255, 255, 0.16);
-  border-radius: 8px;
+  border: 1px dashed rgba(255, 255, 255, 0.08);
+  border-radius: 9px;
   z-index: 1;
   transition:
-    background-color 0.1s ease,
-    border-color 0.1s ease;
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
 }
 
-/* While dragging, bring cell drop targets above icons so every cell receives clean hover/drop */
 .drag-active-surface .grid-cell-slot {
   z-index: 10;
-  border-color: rgba(255, 255, 255, 0.3);
+  border-color: rgba(255, 255, 255, 0.22);
 }
 
 .drag-active-surface .grid-app {
   pointer-events: none;
-  opacity: 0.84;
+  opacity: 0.82;
 }
 
 .grid-cell-slot.drop-empty {
-  background: rgba(56, 189, 248, 0.36);
-  border: 2px solid #38bdf8;
+  background: rgba(59, 130, 246, 0.28);
+  border: 2px solid var(--accent);
 }
 
 .grid-cell-slot.drop-blocked {
-  background: rgba(239, 68, 68, 0.34);
-  border: 2px solid #ef4444;
-}
-
-/* Center folder target demarcation rendered above occupied icon/folder cells while keeping icons visible */
-.cell-center-folder-zone {
-  position: absolute;
-  inset: 18%;
-  background: rgba(15, 23, 42, 0.52);
-  border: 2px dashed rgba(251, 191, 36, 0.9);
-  border-radius: 12px;
-  color: #fde68a;
-  font-size: 14px;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
-  pointer-events: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition:
-    inset 0.1s ease,
-    background-color 0.1s ease,
-    border-color 0.1s ease;
-
-  &.active {
-    inset: 10%;
-    background: rgba(245, 158, 11, 0.62);
-    border: 2px solid #fde68a;
-    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.55);
-  }
-}
-
-/* Shift+Drop Replace overlay rendered above occupied cells while keeping icons visible */
-.cell-center-replace-zone {
-  position: absolute;
-  inset: 18%;
-  background: rgba(46, 16, 101, 0.55);
-  border: 2px dashed rgba(196, 181, 253, 0.92);
-  border-radius: 12px;
-  color: #ede9fe;
-  font-size: 14px;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
-  pointer-events: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition:
-    inset 0.1s ease,
-    background-color 0.1s ease,
-    border-color 0.1s ease;
-
-  &.active {
-    inset: 10%;
-    background: rgba(124, 58, 237, 0.62);
-    border: 2px solid #ddd6fe;
-    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.55);
-  }
+  background: rgba(248, 113, 113, 0.26);
+  border: 2px solid var(--danger);
 }
 
 .grid-cell-slot.drop-folder-merge {
-  background: rgba(245, 158, 11, 0.22);
-  border: 2px solid #fbbf24;
+  background: rgba(251, 191, 36, 0.18);
+  border: 2px solid var(--warning);
 }
 
 .grid-cell-slot.drop-replace {
-  background: rgba(139, 92, 246, 0.22);
+  background: rgba(167, 139, 250, 0.2);
   border: 2px solid #a78bfa;
 }
 
-.folder-merge-pill {
-  color: #ffffff;
-  background: rgba(15, 23, 42, 0.62);
-  border-radius: 999px;
-  font-size: 10px;
-  font-weight: 800;
-  padding: 1px 6px;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
-  white-space: nowrap;
-  pointer-events: none;
-}
-
-.replace-merge-pill {
-  color: #ffffff;
-  background: rgba(23, 10, 56, 0.62);
-  border-radius: 999px;
-  font-size: 10px;
-  font-weight: 800;
-  padding: 1px 6px;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
-  white-space: nowrap;
-  pointer-events: none;
-}
-
-/* Directional push indicators: crisp edge bands showing where neighbors will slide */
 .grid-cell-slot.drop-push-right {
-  background: linear-gradient(90deg, rgba(56, 189, 248, 0.56) 0%, rgba(56, 189, 248, 0.12) 58%);
-  border-left: 5px solid #38bdf8;
+  background: linear-gradient(90deg, rgba(59, 130, 246, 0.5) 0%, rgba(59, 130, 246, 0.1) 60%);
+  border-left: 4px solid var(--accent);
 }
 
 .grid-cell-slot.drop-push-left {
-  background: linear-gradient(270deg, rgba(56, 189, 248, 0.56) 0%, rgba(56, 189, 248, 0.12) 58%);
-  border-right: 5px solid #38bdf8;
+  background: linear-gradient(270deg, rgba(59, 130, 246, 0.5) 0%, rgba(59, 130, 246, 0.1) 60%);
+  border-right: 4px solid var(--accent);
 }
 
 .grid-cell-slot.drop-push-down {
-  background: linear-gradient(180deg, rgba(56, 189, 248, 0.56) 0%, rgba(56, 189, 248, 0.12) 58%);
-  border-top: 5px solid #38bdf8;
+  background: linear-gradient(180deg, rgba(59, 130, 246, 0.5) 0%, rgba(59, 130, 246, 0.1) 60%);
+  border-top: 4px solid var(--accent);
 }
 
 .grid-cell-slot.drop-push-up {
-  background: linear-gradient(0deg, rgba(56, 189, 248, 0.56) 0%, rgba(56, 189, 248, 0.12) 58%);
-  border-bottom: 5px solid #38bdf8;
+  background: linear-gradient(0deg, rgba(59, 130, 246, 0.5) 0%, rgba(59, 130, 246, 0.1) 60%);
+  border-bottom: 4px solid var(--accent);
 }
 
-/* App, Folder, and Widget Items */
+.cell-center-folder-zone,
+.cell-center-replace-zone {
+  position: absolute;
+  inset: 18%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  border: 2px dashed rgba(251, 191, 36, 0.85);
+  background: rgba(15, 23, 42, 0.55);
+  color: var(--warning);
+  font-size: 13px;
+  pointer-events: none;
+  transition:
+    inset var(--transition-fast),
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
+
+  &.active {
+    inset: 10%;
+    background: rgba(251, 191, 36, 0.5);
+    border-style: solid;
+  }
+}
+
+.cell-center-replace-zone {
+  border-color: rgba(196, 181, 253, 0.85);
+  color: #ede9fe;
+
+  &.active {
+    background: rgba(124, 58, 237, 0.55);
+    border-style: solid;
+  }
+}
+
+.folder-merge-pill,
+.replace-merge-pill {
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: rgba(15, 23, 42, 0.7);
+  color: #f8fafc;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* ---------- 应用 / 文件夹 / 小组件 ---------- */
+
 .grid-app {
   z-index: 2;
   box-sizing: border-box;
@@ -438,11 +417,10 @@
 
   &.grid-widget {
     justify-content: center;
-    border: 1.5px solid rgba(148, 163, 184, 0.85);
-    border-radius: 12px;
-    background-color: rgba(15, 23, 42, 0.78);
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
     padding: 6px;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+    background: rgba(17, 20, 26, 0.85);
   }
 
   &.item-dragging-source {
@@ -452,26 +430,24 @@
   &.grid-folder {
     cursor: pointer;
 
-    /* 文件夹底板必须撑满整张卡片（span × 格尺寸），禁止固定 48px。
-       尺寸由 JS 内联写入 width/height，此处只负责铺满与外观。
+    /* 文件夹底板撑满整张卡片（span × 格尺寸），尺寸由 JS 内联写入。
        源码对应：FolderIcon.computeLargeFolderLayout 的 mLargeTileRect。 */
     & > div.grid-app-icon {
       position: relative;
-      border-radius: 16px;
-      border: 1px solid rgba(255, 255, 255, 0.75);
-      background: rgba(30, 41, 59, 0.72);
       width: 100%;
       height: 100%;
-      overflow: hidden;
-      /* LARGE_TILE_PADDING_FACTOR = 0.06，由内联 padding 精确控制 */
       padding: 6%;
       box-sizing: border-box;
+      border-radius: var(--radius-lg);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(22, 26, 33, 0.82);
+      overflow: hidden;
 
       & .grid-folder-container {
+        display: grid;
         width: 100%;
         height: 100%;
-        display: grid;
-        /* 行/列模板由 JS 按 spanX × spanY 内联写入，禁止写死 2×2 */
+        /* 行/列模板由 JS 按 spanX × spanY 内联写入 */
         gap: 2px;
 
         & .grid-folder-item {
@@ -487,43 +463,39 @@
     }
   }
 
-  /* 普通应用图标区：尺寸跟随卡片（1 格），不再写死 46px。
-     源码对应 DeviceProfile.iconSizePx，由图标容器百分比自适应。 */
   & div.grid-app-icon {
     position: relative;
-    background-size: contain;
-    background-repeat: no-repeat;
-    background-position: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     width: 100%;
     height: 100%;
     max-width: 100%;
     max-height: 100%;
     flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
   }
 
-  /* 四宫格溢出槽：末位格切成 2×2，最多 4 个
-     源码 FolderIcon.drawLargeFolder 第 1447-1460 行：
-       cell = slotRect.width / 2
-       mini = cell * LARGE_OVERFLOW_ICON_FACTOR(0.80) */
+  /* 四宫格溢出槽：末位格切 2×2，最多 4 个
+     源码 FolderIcon.drawLargeFolder：cell = slotRect.width / 2, mini = cell * 0.80 */
   & .grid-folder-overflow {
     display: grid;
     grid-template-columns: 1fr 1fr;
     grid-template-rows: 1fr 1fr;
-    gap: 1px;
-    min-width: 0;
-    min-height: 0;
+    place-items: center;
     width: 100%;
     height: 100%;
-    place-items: center;
+    min-width: 0;
+    min-height: 0;
+    gap: 1px;
 
     & .grid-folder-overflow-item {
-      min-width: 0;
-      min-height: 0;
       width: 80%;
       height: 80%;
+      min-width: 0;
+      min-height: 0;
       overflow: hidden;
       background-size: contain;
       background-repeat: no-repeat;
@@ -534,12 +506,13 @@
 
   & .grid-app-title {
     flex-shrink: 0;
-    text-align: center;
-    color: #ffffff;
-    font-size: 11.5px;
-    margin-top: 2px;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
     max-width: 100%;
+    margin-top: 3px;
+    font-size: 11px;
+    line-height: 1.2;
+    color: #f1f5f9;
+    text-align: center;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -547,73 +520,73 @@
 }
 
 .grid-app-icon-img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
-  border-radius: 26%;
-  background: rgba(30, 41, 59, 0.72);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
-  display: block;
+  border-radius: 24%;
+  background: rgba(22, 26, 33, 0.72);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
   pointer-events: none;
 }
 
-.grid-folder-item .grid-app-icon-img {
+.grid-folder-item .grid-app-icon-img,
+.grid-folder-overflow-item .grid-app-icon-img {
   background: transparent;
   box-shadow: none;
-  border-radius: 24%;
 }
 
 .grid-app-icon-fallback {
-  background: rgba(51, 65, 85, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.5);
-  border-radius: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
+  border-radius: 24%;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
 }
 
 .icon-fallback-letter {
-  color: #e2e8f0;
+  color: var(--text-secondary);
   font-size: 15px;
   font-weight: 700;
 }
 
 .work-profile-badge {
   position: absolute;
-  right: -2px;
-  bottom: -2px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: #2563eb;
-  border: 1.5px solid #ffffff;
-  color: #ffffff;
-  font-size: 8px;
+  right: -3px;
+  bottom: -3px;
   display: flex;
   align-items: center;
   justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1.5px solid #ffffff;
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 8px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
 }
 
 .pwa-chrome-badge {
   position: absolute;
-  right: -2px;
-  bottom: -2px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: #f8fafc;
-  border: 1.5px solid #475569;
-  color: #1e293b;
-  font-size: 9px;
+  right: -3px;
+  bottom: -3px;
   display: flex;
   align-items: center;
   justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border-strong);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-size: 9px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
 }
 
 .item-already-placed {
-  opacity: 0.52;
+  opacity: 0.5;
 
   &:hover {
     opacity: 0.88;
@@ -624,32 +597,32 @@
   position: absolute;
   top: -3px;
   right: -3px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: #10b981;
-  border: 1.5px solid #ffffff;
-  color: #ffffff;
-  font-size: 8px;
-  line-height: 1;
   display: flex;
   align-items: center;
   justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1.5px solid #0b0d11;
+  background: var(--success);
+  color: #06251b;
+  font-size: 8px;
+  line-height: 1;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
 }
 
 .catalog-placed-pill {
-  margin-left: auto;
-  flex-shrink: 0;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: #10b981;
-  color: #ffffff;
-  font-size: 8.5px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--success-soft);
+  color: var(--success);
+  font-size: 8.5px;
 }
 
 .widget-card-body {
@@ -657,24 +630,24 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  text-align: center;
-  color: #e2e8f0;
   max-width: 100%;
   overflow: hidden;
+  color: var(--text-secondary);
+  text-align: center;
 }
 
 .widget-glyph {
-  font-size: 16px;
-  opacity: 0.8;
   margin-bottom: 4px;
+  font-size: 15px;
+  opacity: 0.75;
 }
 
 .widget-provider-name {
-  font-size: 11.5px;
-  font-weight: 600;
-  line-height: 1.2;
-  word-break: break-word;
   display: -webkit-box;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+  word-break: break-word;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
@@ -682,52 +655,87 @@
 
 .widget-span-badge {
   margin-top: 3px;
-  font-size: 10px;
-  color: #94a3b8;
-  background: rgba(15, 23, 42, 0.7);
   padding: 1px 5px;
   border-radius: 4px;
+  background: var(--bg-input);
+  color: var(--text-tertiary);
+  font-size: 10px;
 }
 
-/* Screen Navigation */
+/* ---------- 屏幕导航栏 ---------- */
+
 .screen-nav-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  margin-top: 12px;
-  max-width: 100%;
   gap: 6px;
+  max-width: 100%;
+  margin-top: 14px;
 
   & .btn-group {
+    display: inline-flex;
     flex-wrap: wrap;
+    gap: 4px;
     max-width: 100%;
   }
 
   & .btn-group .btn {
-    min-width: 36px;
+    min-width: 34px;
+    padding: 5px 10px;
+    font-size: 12.5px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-default);
+    background: var(--bg-card);
+    color: var(--text-secondary);
+    transition:
+      background-color var(--transition-fast),
+      border-color var(--transition-fast),
+      color var(--transition-fast);
+
+    &:hover:not(:disabled) {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+    }
+
+    &.btn-primary {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent);
+    }
+
+    &:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
   }
 }
 
-/* Installed App Catalog Drawer */
+/* ---------- 应用抽屉 ---------- */
+
 .app-catalog-drawer {
   width: 100%;
   max-width: 960px;
-  background: #f8fafc;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  padding: 8px 12px;
+  margin-top: 20px;
+  padding: 10px 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
 
   & summary {
     cursor: pointer;
     font-size: 13px;
-    font-weight: 600;
-    color: #334155;
+    font-weight: 500;
+    color: var(--text-secondary);
+
+    &:hover {
+      color: var(--text-primary);
+    }
   }
 }
 
 .app-catalog-body {
-  margin-top: 10px;
+  margin-top: 12px;
 }
 
 .app-catalog-toolbar {
@@ -735,6 +743,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  margin-bottom: 10px;
 }
 
 .app-catalog-search {
@@ -754,44 +763,43 @@
   align-items: center;
   gap: 5px;
   padding: 3px 10px;
-  border-radius: 999px;
-  border: 1px solid #cbd5e1;
-  background: #ffffff;
-  color: #334155;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-default);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.3;
   cursor: pointer;
   transition:
-    background-color 0.12s ease,
-    border-color 0.12s ease,
-    color 0.12s ease;
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
 
   &:hover {
-    border-color: #38bdf8;
-    background: #f0f9ff;
-    color: #0369a1;
+    border-color: var(--border-strong);
+    color: var(--text-primary);
   }
 
   &.active {
-    background: #0284c7;
-    border-color: #0284c7;
-    color: #ffffff;
+    background: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: var(--accent);
 
     & .chip-count {
-      background: rgba(255, 255, 255, 0.22);
-      color: #ffffff;
+      background: rgba(59, 130, 246, 0.22);
+      color: var(--accent);
     }
   }
 }
 
 .chip-count {
-  font-size: 11px;
-  font-weight: 700;
   padding: 0 5px;
-  border-radius: 999px;
-  background: #e2e8f0;
-  color: #475569;
+  border-radius: var(--radius-pill);
+  background: var(--bg-hover);
+  color: var(--text-tertiary);
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .app-catalog-grid {
@@ -808,23 +816,26 @@
   align-items: center;
   gap: 8px;
   padding: 5px 8px;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-panel);
   cursor: grab;
   user-select: none;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
 
   &:hover {
-    border-color: #38bdf8;
-    background: #f0f9ff;
+    border-color: var(--accent-border);
+    background: var(--bg-elevated);
   }
 }
 
 .catalog-chip-icon {
   position: relative;
+  flex-shrink: 0;
   width: 28px;
   height: 28px;
-  flex-shrink: 0;
   background-size: contain;
   background-repeat: no-repeat;
   background-position: center;
@@ -832,22 +843,23 @@
 
 .catalog-chip-label {
   font-size: 12px;
-  color: #1e293b;
+  color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-/* Folder Modal */
+/* ---------- 文件夹弹窗 ---------- */
+
 .folder-modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.58);
+  z-index: 1000;
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 1000;
-  transition: opacity 0.12s ease;
+  background: rgba(4, 6, 10, 0.72);
+  transition: opacity var(--transition-fast);
 
   &.folder-hidden-during-drag {
     opacity: 0;
@@ -858,13 +870,13 @@
 
 .folder-modal-card {
   pointer-events: auto;
-  background: #1e293b;
-  color: #f8fafc;
-  border: 1px solid #475569;
-  border-radius: 16px;
-  padding: 16px;
   width: min(360px, 92vw);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  padding: 16px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-default);
+  background: var(--bg-panel);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-lg);
 }
 
 .folder-modal-backdrop.folder-hidden-during-drag .folder-modal-card {
@@ -876,7 +888,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
 }
 
 .folder-title-readonly {
@@ -889,17 +901,18 @@
 .folder-title-input {
   flex: 1 1 auto;
   min-width: 0;
-  background: #0f172a;
-  color: #f8fafc;
-  border: 1px solid #475569;
-  border-radius: 8px;
-  padding: 5px 10px;
-  font-size: 15px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-default);
+  background: var(--bg-input);
+  color: var(--text-primary);
+  font-size: 14px;
   font-weight: 600;
 
   &:focus {
     outline: none;
-    border-color: #38bdf8;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
   }
 }
 
@@ -918,12 +931,12 @@
 .folder-grid-pill {
   display: inline-flex;
   align-items: center;
-  font-size: 11.5px;
-  font-weight: 700;
   padding: 3px 9px;
-  border-radius: 999px;
-  background: #334155;
-  color: #bae6fd;
+  border-radius: var(--radius-pill);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 500;
   white-space: nowrap;
 }
 
@@ -931,16 +944,16 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px 14px;
-  color: #cbd5e1;
-  font-size: 11.5px;
   margin-bottom: 12px;
+  color: var(--text-tertiary);
+  font-size: 11.5px;
 
   & kbd {
-    background: #0f172a;
-    color: #f8fafc;
-    border: 1px solid #475569;
     padding: 0 5px;
     border-radius: 4px;
+    border: 1px solid var(--border-default);
+    background: var(--bg-input);
+    color: var(--text-secondary);
     font-size: 10.5px;
   }
 }
@@ -954,14 +967,14 @@
 .folder-page-section + .folder-page-section {
   margin-top: 12px;
   padding-top: 10px;
-  border-top: 1px dashed #475569;
+  border-top: 1px dashed var(--border-subtle);
 }
 
 .folder-page-divider {
-  font-size: 11px;
-  font-weight: 600;
-  color: #94a3b8;
   margin-bottom: 6px;
+  color: var(--text-tertiary);
+  font-size: 11px;
+  font-weight: 500;
 }
 
 .folder-modal-grid {
@@ -976,16 +989,17 @@
   flex-direction: column;
   align-items: center;
   padding: 6px 4px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   cursor: grab;
+  transition: background-color var(--transition-fast);
 
   &:hover {
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--bg-hover);
   }
 
   &.drop-before {
-    box-shadow: inset 3px 0 0 #38bdf8;
-    background: rgba(56, 189, 248, 0.14);
+    background: var(--accent-soft);
+    box-shadow: inset 3px 0 0 var(--accent);
   }
 
   &.item-dragging-source {
@@ -1002,36 +1016,37 @@
   }
 
   & .grid-app-title {
-    color: #f1f5f9;
-    font-size: 11px;
-    margin-top: 4px;
     max-width: 68px;
+    margin-top: 4px;
+    color: var(--text-secondary);
+    font-size: 11px;
+    text-align: center;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    text-align: center;
   }
 }
 
-/* Floating Custom Pointer Drag Ghost (sheer icon so underlying drop zones & handles shine through) */
+/* ---------- 拖拽幽灵 ---------- */
+
 .floating-drag-ghost {
   position: fixed;
   left: 0;
   top: 0;
-  width: 68px;
-  pointer-events: none;
   z-index: 2500;
   display: flex;
   flex-direction: column;
   align-items: center;
+  width: 68px;
   padding: 4px;
+  pointer-events: none;
 
   & .ghost-icon-body {
     display: flex;
     flex-direction: column;
     align-items: center;
-    opacity: 0.34;
-    filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.4));
+    opacity: 0.4;
+    filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45));
   }
 
   & .grid-app-icon {
@@ -1045,19 +1060,19 @@
 }
 
 .ghost-folder-shell {
-  border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.75);
-  background: rgba(30, 41, 59, 0.8);
-  padding: 4px;
   overflow: hidden;
+  padding: 4px;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(22, 26, 33, 0.85);
 
   & .grid-folder-container {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    grid-template-rows: repeat(2, 1fr);
+    gap: 2px;
     width: 100%;
     height: 100%;
-    display: grid;
-    grid-template-rows: repeat(2, 1fr);
-    grid-template-columns: repeat(2, 1fr);
-    gap: 2px;
 
     & .grid-folder-item {
       min-width: 0;
@@ -1071,57 +1086,50 @@
 }
 
 .ghost-widget-pill {
-  color: #f8fafc;
+  padding: 4px 6px;
+  color: var(--text-primary);
   font-size: 11px;
   font-weight: 600;
   white-space: nowrap;
-  padding: 4px 6px;
 }
 
 .ghost-drag-label {
-  color: #f8fafc;
+  max-width: 60px;
+  margin-top: 3px;
+  color: var(--text-primary);
   font-size: 11px;
   font-weight: 600;
-  margin-top: 3px;
-  max-width: 60px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.ghost-shift-badge {
+.ghost-shift-badge,
+.ghost-replace-badge,
+.ghost-rejected-badge {
   margin-top: 3px;
-  background: #f59e0b;
-  color: #0f172a;
-  font-size: 9.5px;
-  font-weight: 800;
   padding: 1px 6px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
+  font-size: 9.5px;
+  font-weight: 700;
   white-space: nowrap;
 }
 
+.ghost-shift-badge {
+  background: var(--warning);
+  color: #1f1703;
+}
+
 .ghost-replace-badge {
-  margin-top: 3px;
   background: #7c3aed;
   color: #ffffff;
-  font-size: 9.5px;
-  font-weight: 800;
-  padding: 1px 6px;
-  border-radius: 999px;
-  white-space: nowrap;
+}
+
+.ghost-rejected-badge {
+  background: var(--danger);
+  color: #1a0d0d;
 }
 
 .floating-drag-ghost.ghost-rejected .ghost-icon-body {
   opacity: 0.28;
-}
-
-.ghost-rejected-badge {
-  margin-top: 3px;
-  background: #ef4444;
-  color: #ffffff;
-  font-size: 9.5px;
-  font-weight: 800;
-  padding: 1px 6px;
-  border-radius: 999px;
-  white-space: nowrap;
 }

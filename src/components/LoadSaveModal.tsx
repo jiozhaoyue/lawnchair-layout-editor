@@ -97,7 +97,11 @@ const LoadSaveModal: React.FC<LoadSaveModalProps> = ({
                         <span className="save-autosave-badge">{t("saves.autoBadge")}</span>
                       )}
                       <span className={`format-badge format-${save.sourceFormat}`}>
-                        {save.sourceFormat === "nova" ? "Nova" : "Samsung"}
+                        {save.sourceFormat === "nova"
+                          ? "Nova"
+                          : save.sourceFormat === "samsung"
+                            ? "Samsung"
+                            : "Lawnchair"}
                       </span>
                     </div>
                     <div className="save-entry-sub">

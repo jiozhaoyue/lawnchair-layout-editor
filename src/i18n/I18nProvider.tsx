@@ -98,9 +98,18 @@ export const I18nProvider: React.FC<{ children?: React.ReactNode }> = ({ childre
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 };
 
+/**
+ * 无 Provider 环境的回退值（如单元测试里 `renderToStaticMarkup` 单独渲染组件）。
+ * 使用英文基准字典，行为与 Provider 内的默认语言一致。
+ */
+const FALLBACK_CONTEXT: I18nContextValue = {
+  locale: PROJECT.defaultLocale,
+  setLocale: () => undefined,
+  t: (key, values) => interpolate(lookup(DICTIONARIES.en, key) ?? key, values),
+  locales: PROJECT.locales,
+};
+
 /** 取当前语言的文案与切换能力。必须在 `I18nProvider` 内使用。 */
 export function useI18n(): I18nContextValue {
-  const ctx = useContext(I18nContext);
-  if (!ctx) throw new Error("useI18n must be used inside I18nProvider");
-  return ctx;
+  return useContext(I18nContext) ?? FALLBACK_CONTEXT;
 }

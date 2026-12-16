@@ -26,13 +26,14 @@ PROJECT=$(pwd)
 # Static file server for the built output
 systemd-run --user --unit=lc-layout-preview \
   --working-directory="$PROJECT" \
-  --setenv=PATH=/opt/portable/node22/bin:/usr/bin:/bin \
-  /opt/portable/node22/bin/node "$PROJECT/node_modules/vite-plus/dist/bin.js" \
+  --setenv=PATH=/usr/bin:/bin \
+  /usr/bin/node "$PROJECT/node_modules/vite-plus/dist/bin.js" \
   preview --host 127.0.0.1 --port 8899
 
 # Headless Chromium exposing CDP
 systemd-run --user --unit=lc-audit-chrome \
-  /usr/bin/chromium --headless=new --remote-debugging-port=9222 \
+  /usr/bin/chromium --headless=new \
+  --remote-debugging-address=127.0.0.1 --remote-debugging-port=9222 \
   --user-data-dir=/tmp/lc-chrome-audit --no-first-run \
   --no-default-browser-check --disable-gpu --hide-scrollbars \
   --window-size=1600,1000 about:blank
@@ -43,12 +44,14 @@ Verify before running:
 ```bash
 systemctl --user is-active lc-layout-preview.service   # active
 systemctl --user is-active lc-audit-chrome.service     # active
-curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8899/   # 200
-curl -sS http://127.0.0.1:9222/json/version | head -c 200          # webSocketDebuggerUrl
+curl -sS -m 10 -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8899/   # 200
+curl -sS -m 10 http://127.0.0.1:9222/json/version | head -c 200        # webSocketDebuggerUrl
 ```
 
-The scripts must be run with the Node.js that can start. See
-[../verification.md](../verification.md) for why the system `node` fails here.
+Node.js is installed as `nodejs-lts-jod` (`/usr/bin/node`); the old
+`/opt/portable/node22` path is gone. On long runs split the audit per viewport
+and locale (`LC_VP` / `LC_LOC`) because the headless browser process can exit
+between shards; see [../verification.md](../verification.md).
 
 ## Running
 

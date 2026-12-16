@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from "react";
 import type { LayoutItem } from "../core/model/types";
+import { useI18n } from "../i18n/I18nProvider";
 
 export const IconGraphic: React.FC<{
   item: LayoutItem;
   className?: string;
   showWorkBadge?: boolean;
 }> = ({ item, className = "grid-app-icon", showWorkBadge = false }) => {
+  const { t } = useI18n();
   const [blobUrl, setBlobUrl] = useState<string>();
   const [failedIconUrl, setFailedIconUrl] = useState<string | null>(null);
 
@@ -51,12 +53,12 @@ export const IconGraphic: React.FC<{
       )}
       {showFallback && <span className="icon-fallback-letter">{fallbackInitial}</span>}
       {showWorkBadge && item.isWorkProfile && (
-        <span className="work-profile-badge" title="Work Profile app">
+        <span className="work-profile-badge" title={t("icons.workProfile")}>
           <i className="fas fa-briefcase" />
         </span>
       )}
       {showPwaBadge && (
-        <span className="pwa-chrome-badge" title="Installed Web App (PWA)">
+        <span className="pwa-chrome-badge" title={t("icons.pwa")}>
           <i className="fab fa-chrome" aria-hidden="true" />
         </span>
       )}

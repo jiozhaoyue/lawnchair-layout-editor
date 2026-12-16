@@ -6,23 +6,16 @@ source and assuming behaviour.
 
 ## Build toolchain
 
-The system `node` (26.14.0-2, owned by the `nodejs` package) failed to start with
-`libsimdjson.so.37: cannot open shared object file`. `ldd /usr/bin/node` showed
-`libsimdjson.so.37 => not found` while the installed `simdjson 2:5.4.1-1.1`
-provides only `.so.39`, so the two packages in the CachyOS repository are out of
-sync.
-
-Resolution without touching system packages: unpack `nodejs-lts-jod 22.23.5`
-(which does not depend on simdjson) into `/opt/portable/node22`. Verified:
+The earlier workaround (`/opt/portable/node22`) has been removed. Node.js is
+now installed from the system package manager as `nodejs-lts-jod 22.24.0`
+(`/usr/bin/node`). Verified:
 
 | Check | Result |
 |---|---|
-| `node -v` | `v22.23.5` |
-| `ldd` on that binary | all dependencies resolve |
+| `node -v` | `v22.24.0` |
+| `ldd /usr/bin/node` | all dependencies resolve |
 | `pnpm run typecheck` | no output, exit 0 |
-| `pnpm run build` | `✓ built in 983ms` |
-
-All commands below were run with `PATH=/opt/portable/node22/bin:$PATH`.
+| `pnpm run build` | success |
 
 ## Type check, tests, build
 
@@ -129,3 +122,54 @@ No document overflow was reported in any of the three.
 `"license": null` on 2026-12-09. No license has been granted by the upstream
 author, so this repository states that plainly in `LICENSE` and does not claim an
 open-source license for the upstream code it builds on.
+
+## Round 2 optimization (2026-12-16)
+
+### Core fixes
+
+- **Lawnchair source format**: `LayoutSourceFormat` now includes `lawnchair`;
+  `parseLawnchairDb` returns `sourceFormat: "lawnchair"` instead of masquerading
+  as `nova`. The workspace banner shows a green `Lawnchair` badge and the
+  Lawnchair panel tab opens by default.
+- **Intent parsing**: `toAppItem` now uses
+  `componentParts(parsed.component, parsed.package)` (`parseNovaIntent` returns
+  `component`/`package`, not `packageName`). All 248 apps in the bundled database
+  resolve a package name and `iconUrl`; icon coverage is 248/248.
+- **Cached icon BLOB**: `readFavorites` selects `icon` and `toAppItem` exposes
+  it as `iconBytes`; serializer writes `icon` back and keeps `modified = 0`.
+- **Folder options**: only spanning folders get `options = 1280`; 1×1 folders
+  keep their original options.
+- **Resize handle**: `.folder-resize-handle` has `pointer-events: auto`, so it
+  receives pointer events despite `.grid-app * { pointer-events: none }`. Real
+  pointer-drag measured 2×2 (188×189) → 1×1 (94×95).
+- **Large-folder occupancy**: `cellMetaMap` uses the real `spanX/spanY` for every
+  item, not only widgets.
+
+### Style system
+
+- `src/styles/variables.css` holds the design tokens (background layers, borders,
+  text levels, accent/semantic colors, radii, shadows, fonts, motion) and maps
+  Bootstrap 5.3 variables onto them.
+- `page.css`, `editor.css`, `header-footer.css`, `responsive.css` were rewritten
+  to use tokens only. `dark-theme.css` (the `!important` patch layer) was removed.
+- `getComputedStyle` scan at 1600×1000: **0** elements with background luminance
+  > 200.
+
+### Similar-project format support
+
+- `core/lawnchair/backup.ts`: reads and rebuilds `.lawnchairbackup`
+  (`launcher.db` + minimal protobuf `info.pb` + prefs XML).
+- `core/microsoft/parser.ts`: read-only Microsoft Launcher backup `.zip`.
+- `core/launcherstudio/parser.ts`: read-only Launcher Layout Studio `.json`.
+
+### Tests and audit
+
+| Check | Result |
+|---|---|
+| `pnpm run typecheck` | exit 0 |
+| `pnpm run test` | 20 passed, 2 skipped (22 total) |
+| `pnpm run build` | success |
+| Geometry audit (3 viewports × 2 locales × 4 tabs + folder modal = 30 scenarios) | overflow 0, beyond 0, clipped 0, untranslated 0 |
+| Handle count vs folder count | equal in all scenarios |
+| `documentElement.lang` | matches selected locale in all scenarios |
+| Folder modal opened via real pointer events | open, 336×334, 4 items |

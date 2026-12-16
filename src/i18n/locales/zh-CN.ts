@@ -14,6 +14,11 @@ const zhCN = {
     language: "语言",
   },
 
+  icons: {
+    workProfile: "工作资料应用",
+    pwa: "已安装的网页应用（PWA）",
+  },
+
   footer: {
     runsOnDevice: "全部在本机运行——备份不会离开你的浏览器",
     github: "GitHub",
@@ -33,6 +38,7 @@ const zhCN = {
     exportHomeUp: "导出 Home Up 整包（.zip）",
     exportNova: "导出 Nova 备份（.novabackup）",
     exportLawnchair: "导出 Lawnchair 数据库（.db）",
+    exportLawnchairBackup: "导出 Lawnchair 备份（.lawnchairbackup）",
     helpLoadBackups: "手机上哪里找备份文件",
     helpHomeUpRestore: "如何在 Samsung Home Up 中恢复此备份",
     helpNovaRestore: "如何恢复 Nova Launcher 备份",
@@ -68,6 +74,8 @@ const zhCN = {
     filterAria: "按来源筛选应用",
     title: "应用抽屉",
     empty: "没有符合此筛选的应用。",
+    summaryAll: "备份中的已安装应用（{count}）——把任意应用拖到主屏或热座",
+    summaryFiltered: "备份中的已安装应用（{shown} / {total}）——把任意应用拖到主屏或热座",
   },
 
   page: {
@@ -88,6 +96,16 @@ const zhCN = {
     dragToEdge: "拖到图标边缘可推挤或交换",
     dropCenterFolder: "拖到图标中心可建文件夹",
     clickFolderToOpen: "点击任意文件夹可打开或编辑",
+    referenceDragHint: "把任意应用或文件夹拖进主工作区",
+    referenceFolderHint: "点击任意文件夹查看其内容",
+    referencePlacedHint: "变暗的项目已在主工作区中",
+  },
+
+  drag: {
+    replace: "替换",
+    folder: "文件夹",
+    blocked: "不可放置",
+    unnamed: "未命名",
   },
 
   gridControls: {
@@ -129,6 +147,14 @@ const zhCN = {
     resizeHandle: "调整文件夹尺寸",
   },
 
+  folderResize: {
+    invalidSpan: "文件夹尺寸必须在 1×1 到 {max}×{max} 之间。",
+    stableBranch:
+      "当前数据库来自 Lawnchair 稳定版，不支持跨格大文件夹。请改用大文件夹 PR 版（PR #7558）的库。",
+    outOfBounds: "放不下 {x}×{y}：会超出 {cols}×{rows} 网格边界。",
+    occupied: "放不下 {x}×{y}：该区域已有其他项目占用。",
+  },
+
   grid: {
     summary: "网格：{cols} × {rows} · 热座：{dock} 格 · {pages}",
     page: "页",
@@ -136,6 +162,10 @@ const zhCN = {
     rowsLabel: "行数",
     colsLabel: "列数",
     dockLabel: "热座格数",
+    dockCaption: "热座（{count} 格）",
+    edgeTopLabel: "顶行（{count} 行）",
+    edgeBottomLabel: "底行（{count} 行）",
+    edgeColsLabel: "{count} 列",
   },
 
   saves: {
@@ -207,6 +237,10 @@ const zhCN = {
     noOriginalDb: "请先载入一个 Lawnchair .db，才能启用数据库导出。",
     exportNeedsDb: "重建文件需要原始数据库字节。",
     exportDone: "数据库已导出为 {filename}",
+    exportBackupHint:
+      "以原始 .lawnchairbackup 为模板重建：只重写 launcher.db，其余成员原样保留。",
+    exportNeedsBackup: "重建备份包需要原始 .lawnchairbackup 字节。",
+    exportBackupDone: "备份已导出为 {filename}",
     exportStats: "{screens} 页 · {folders} 个文件夹 · {apps} 个应用 · {dock} 个热座槽位",
     pushSteps: "把数据库推回手机",
     restartHint: "Lawnchair 会把布局缓存在内存里，推文件后必须重启启动器才会生效。",
@@ -239,11 +273,34 @@ const zhCN = {
 
   errors: {
     unsupportedFile:
-      "请选择 Nova（.novabackup）、Samsung Home Up（.exml / .xml）或 Lawnchair（launcher_*.db）备份文件。",
+      "请选择 Nova（.novabackup）、Samsung Home Up（.exml / .xml）、Lawnchair（launcher_*.db 或 .lawnchairbackup）、Microsoft Launcher（.zip）或 Launcher Layout Studio（.json）备份文件。",
     devExportFailed: "开发服务器导出失败（{status}）",
     fetchFailed: "拉取 {url} 失败（{status}）",
     dropRejected: "该项目不能放到此位置。",
     missingRoot: "缺少 #root 元素",
+  },
+
+  dropRejections: {
+    "reference-not-on-primary": "参照备份中的项目不在你的主工作区里。",
+    "folder-in-itself": "不能把文件夹移进它自己里面。",
+    "item-not-found": "找不到被拖动项目。",
+    "widget-in-folder": "小组件不能放进文件夹。",
+    "nested-folder": "文件夹不能嵌套在另一个文件夹里。",
+    "folder-missing": "目标文件夹已不存在。",
+    "widget-in-dock": "小组件不能放进热座。",
+    "item-not-in-folder": "该项目不能加入文件夹。",
+    "folder-on-dock-item": "不能在这个热座项目上创建文件夹。",
+    "dock-full":
+      "热座已满（{cols}/{cols} 格）——拖到图标中心可建文件夹，按住 Shift 可替换，或扩展热座格数。",
+    "dock-no-free-slot": "没有空闲热座格可推挤。",
+    "page-missing": "目标页面不存在。",
+    "widget-in-folder-group": "小组件不能合并进文件夹。",
+    "widget-displace-no-space":
+      "第 {page} 页没有空间挪动小组件「{name}」（按住 Shift 可替换它）。",
+    "page-full":
+      "第 {page} 页已满——拖到图标中心可建文件夹，按住 Shift 可替换，或移到其他页面。",
+    "widget-overlap": "第 {page} 页无法与另一小组件重叠——请拖到空格。",
+    "widget-not-enough-cells": "第 {page} 页没有足够空格放下这个 {x}×{y} 小组件。",
   },
 
   categories: {
@@ -297,6 +354,7 @@ const zhCN = {
 
     homeupRestore: {
       title: "如何恢复 Samsung Home Up 整包（.zip）",
+      bundleName: "Home Up 整包（.zip）",
       introBefore: "每个导出的",
       introMiddle: "都包含两个时间戳一致的平级文件夹（Home Up 要求有",
       introAfter: "预览卡才会在恢复列表里显示该备份）：",
@@ -316,10 +374,20 @@ const zhCN = {
       adbNoteBefore: "点击",
       adbNoteAfter:
         "时，会自动弹出已填好你实际导出文件名的 adb push 命令对话框，直接复制即可。",
+      runFromFolder:
+        "在保存 {filename} 的文件夹下执行以下命令，即可解压并把布局与预览卡一起推送到手机：",
+      usbSummary:
+        "解压 {filename}（开启显示隐藏文件），把 .AutoBackup 与 .AutoBackupPreview 拷进 Internal storage/Android/data/com.samsung.android.app.homestar/files/。",
+      applyHint:
+        "随后在手机上打开 Home Up → 主屏幕 → 备份与恢复，点最新条目应用。",
     },
 
     novaRestore: {
       title: "如何恢复 Nova Launcher 备份",
+      adbPush: "adb push",
+      exportPushHint: "用 ADB 把 {filename} 推到手机的 Downloads 文件夹（或通过 USB／Google Drive 拷贝）：",
+      exportRestoreHint:
+        "随后打开 Nova 设置 → 备份与恢复 → 恢复或管理备份，选择 {filename}。",
       step1Before: "把导出的",
       step1After: "文件传到 Android 手机（USB、Google Drive 或",
       step2Before: "打开",

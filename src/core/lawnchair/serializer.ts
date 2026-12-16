@@ -128,7 +128,8 @@ export function serializeLawnchairDb(db: SqlDatabase, layout: LauncherLayout): L
           spanX: span,
           spanY,
           itemType: ITEM_TYPE_FOLDER,
-          options: LARGE_FOLDER_OPTIONS,
+          // 只有跨格大文件夹才写 0x500；1×1 普通文件夹保留原有 options（默认 0）
+          options: span * spanY > 1 ? LARGE_FOLDER_OPTIONS : (item.options ?? 0),
         });
         stats.folders++;
         // 子项：span=1、cell=0、rank 连续

@@ -30,7 +30,7 @@ import type {
   LawnchairBranch,
   ScreenModel,
 } from "../model/types";
-import { normalizeActivityName, parseNovaIntent } from "../nova/parser";
+import { componentParts, parseNovaIntent } from "../nova/parser";
 
 /** favorites 表一行 */
 export interface LawnchairRow {
@@ -49,6 +49,8 @@ export interface LawnchairRow {
   profileId: number;
   rank: number;
   options: number;
+  /** favorites.icon：部分设备把应用图标 PNG 直接缓存在库里 */
+  icon?: Uint8Array | null;
 }
 
 export const CONTAINER_DESKTOP = -100;
@@ -112,12 +114,20 @@ export function parseDbFilename(filename: string): {
 export function readFavorites(db: SqlDatabase): LawnchairRow[] {
   const stmt = db.prepare(
     `SELECT _id, title, intent, container, screen, cellX, cellY, spanX, spanY,
-            itemType, appWidgetId, appWidgetProvider, profileId, rank, options
+            itemType, appWidgetId, appWidgetProvider, profileId, rank, options, icon
        FROM favorites`,
   );
   const rows: LawnchairRow[] = [];
+  let hasIconColumn = true;
   while (stmt.step()) {
     const r = stmt.getAsObject();
+    const rawIcon = r.icon;
+    const icon =
+      rawIcon instanceof Uint8Array && rawIcon.byteLength > 0
+        ? rawIcon
+        : Array.isArray(rawIcon) && rawIcon.length > 0
+          ? Uint8Array.from(rawIcon as number[])
+          : undefined;
     rows.push({
       _id: Number(r._id),
       title: (r.title as string) ?? null,
@@ -134,9 +144,11 @@ export function readFavorites(db: SqlDatabase): LawnchairRow[] {
       profileId: Number(r.profileId ?? 0),
       rank: Number(r.rank ?? 0),
       options: Number(r.options ?? 0),
+      ...(icon ? { icon } : {}),
     });
   }
   stmt.free();
+  if (!hasIconColumn) return rows;
   return rows;
 }
 
@@ -153,15 +165,20 @@ export function iconPathForPackage(pkg: string): string | undefined {
 /** 把一行 app item 转成 LayoutItem */
 function toAppItem(row: LawnchairRow, screenRank: number, rank?: number): LayoutItem {
   const parsed = parseNovaIntent(row.intent);
-  const packageName = parsed.packageName ?? "";
-  const activityName = parsed.activityName ?? "";
+  // parseNovaIntent 返回的是 `component` / `package` 字段（与 Nova 对齐），
+  // 不是 `packageName` / `activityName`。用 componentParts 统一拆出包名与 Activity。
+  const fromComponent = componentParts(parsed.component, parsed.package ?? "");
+  const packageName = fromComponent.packageName;
+  const activityName = fromComponent.activityName;
+  const iconBytes = row.icon && row.icon.byteLength > 0 ? row.icon : undefined;
   return {
     kind: "app",
     id: `lc-${row._id}`,
     title: row.title ?? packageName,
     packageName,
-    activityName: normalizeActivityName(packageName, activityName),
+    activityName,
     intentUri: row.intent ?? "",
+    ...(iconBytes ? { iconBytes } : {}),
     iconUrl: iconPathForPackage(packageName),
     placement: {
       container: "desktop",
@@ -253,7 +270,7 @@ export function parseLawnchairDb(
   // 收集实际存在的页，按 screen 升序压成稠密 rank
   const screenIds = [...new Set(desktopRows.map((r) => r.screen))].sort((a, b) => a - b);
   warnings.push(
-    `诊断：桌面页 ${screenIds.length} 个（screen=${screenIds.join(",")}）｜` +
+    `Lawnchair 库：桌面页 ${screenIds.length} 个（screen=${screenIds.join(",")}）｜` +
       `桌面项 ${desktopRows.length}｜热座项 ${hotseatRows.length}｜` +
       `文件夹 ${[...childByParent.keys()].length}｜库内总行 ${rows.length}`,
   );
@@ -313,7 +330,7 @@ export function parseLawnchairDb(
   if (hotseat.length === 0) warnings.push("热座为空（设备实测 hotseat 无项目）");
 
   return {
-    sourceFormat: "nova", // 复用现有模型与渲染管线，语义层已由本解析器对齐
+    sourceFormat: "lawnchair",
     grid,
     screens,
     hotseat,

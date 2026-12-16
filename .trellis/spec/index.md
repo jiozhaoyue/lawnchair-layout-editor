@@ -136,11 +136,20 @@ adb shell "su -c 'cp /data/user/0/app.lawnchair.nightly/databases/launcher_6_4_4
 adb pull /sdcard/NOW.db ./NOW.db && md5sum ./NOW.db
 ```
 
-## 七、未完成项
+## 七、已实现能力（2026-12-16 更新）
 
 | 项 | 状态 |
 |---|---|
-| 拖拽改文件夹尺寸 1×1 → 2×2 → 3×3 | **未实现** |
-| 导出 `.db` 接到界面按钮 | 序列化器 `serializer.ts` 已写好，界面无按钮 |
-| 稳定版 / 大文件夹 PR 版自动识别与拦截提示 | **未实现** |
-| 图标来源 | 已导出 256 个真机 PNG 到 `public/icons/`，覆盖率取决于库内包名 |
+| 拖拽改文件夹尺寸 1×1 → 2×2 → 3×3 | 已实现：`resizeFolder` + 右下角把手（`pointer-events: auto`），边界/重叠/分支校验并对错误码 i18n 化 |
+| 导出 `.db` 接到界面按钮 | 已实现：Lawnchair 页签导出 `.db`，保留 `icon` BLOB、只重写 `favorites`；1×1 普通文件夹不再误写大文件夹 options |
+| 导出 `.lawnchairbackup` | 已实现：以原 zip 为模板只替换 `launcher.db` |
+| 稳定版 / 大文件夹 PR 版自动识别与拦截提示 | 已实现：`detectLawnchairBranch` + 分支徽章 + 稳定版拒绝跨格修改 |
+| 源格式识别 | Lawnchair 库标为 `sourceFormat: "lawnchair"`（恢复为 "nova" 会导致错误 Nova 徽章与页签） |
+| icons / 图标来源 | `public/icons/` 真机 PNG；intent 用 `componentParts(parsed.component, parsed.package)` 解析包名，图标覆盖率 248/248 |
+| 同类项目格式 | 只读导入 Microsoft Launcher `.zip`、Launcher Layout Studio `.json`；读写 `.lawnchairbackup` |
+
+## 八、样式约束
+
+- 所有颜色令牌集中在 `src/styles/variables.css`；`page.css` / `editor.css` / `header-footer.css` / `responsive.css` 只引用令牌。
+- 不再有 `dark-theme.css` 补丁层与 `!important` 颜色覆盖；Bootstrap 变量在 `variables.css` 映射到 token。
+- 深色验证：`getComputedStyle` 扫描 background 亮度 > 200 的元素必须为 0。

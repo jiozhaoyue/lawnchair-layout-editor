@@ -1,4 +1,112 @@
+/**
+ * 设计令牌 —— 极简深色体系。
+ *
+ * 所有组件颜色只允许引用这里的变量；不再在组件样式里散落硬编码色值，
+ * 也不再靠 dark-theme.css 的 !important 补丁覆盖浅色底。
+ */
+
 :root {
-  --theme-primary: #03a9f4;
-  --theme-secondary: #2196f3;
+  color-scheme: dark;
+
+  /* 背景层次：页面 → 面板 → 卡片 → 抬高 */
+  --bg-page: #0b0d11;
+  --bg-panel: #11141a;
+  --bg-card: #161a21;
+  --bg-elevated: #1c212a;
+  --bg-hover: #232934;
+  --bg-input: #0e1116;
+
+  /* 边框 */
+  --border-subtle: #1f2530;
+  --border-default: #2a313d;
+  --border-strong: #3a4453;
+
+  /* 文字 */
+  --text-primary: #e8ebf0;
+  --text-secondary: #9aa4b4;
+  --text-tertiary: #6b7688;
+  --text-on-accent: #ffffff;
+
+  /* 主色与语义色 */
+  --accent: #3b82f6;
+  --accent-hover: #2563eb;
+  --accent-soft: rgba(59, 130, 246, 0.14);
+  --accent-border: rgba(59, 130, 246, 0.45);
+
+  --success: #34d399;
+  --success-soft: rgba(52, 211, 153, 0.14);
+  --success-border: rgba(52, 211, 153, 0.4);
+
+  --warning: #fbbf24;
+  --warning-soft: rgba(251, 191, 36, 0.14);
+  --warning-border: rgba(251, 191, 36, 0.4);
+
+  --danger: #f87171;
+  --danger-soft: rgba(248, 113, 113, 0.14);
+  --danger-border: rgba(248, 113, 113, 0.42);
+
+  --info: #60a5fa;
+  --info-soft: rgba(96, 165, 250, 0.14);
+  --info-border: rgba(96, 165, 250, 0.4);
+
+  /* 圆角与阴影 */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 18px 42px rgba(0, 0, 0, 0.55);
+
+  /* 字体 */
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Inter", "Oxygen", "Ubuntu",
+    "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, "Courier New", monospace;
+
+  /* 动效 */
+  --transition-fast: 120ms ease;
+  --transition-normal: 180ms ease;
+
+  /* 兼容旧变量名 */
+  --theme-primary: #3b82f6;
+  --theme-secondary: #2563eb;
+
+  /* 将 Bootstrap 5.3 变量映射到本主题，避免引入浅色残留 */
+  --bs-body-bg: var(--bg-page);
+  --bs-body-color: var(--text-primary);
+  --bs-emphasis-color: var(--text-primary);
+  --bs-secondary-color: var(--text-secondary);
+  --bs-tertiary-bg: var(--bg-elevated);
+  --bs-secondary-bg: var(--bg-card);
+  --bs-border-color: var(--border-default);
+  --bs-border-color-translucent: var(--border-subtle);
+
+  --bs-primary: #3b82f6;
+  --bs-primary-rgb: 59, 130, 246;
+  --bs-primary-text-emphasis: #93c5fd;
+  --bs-primary-bg-subtle: rgba(59, 130, 246, 0.14);
+  --bs-primary-border-subtle: rgba(59, 130, 246, 0.45);
+
+  --bs-success: #34d399;
+  --bs-success-rgb: 52, 211, 153;
+  --bs-success-text-emphasis: #6ee7b7;
+  --bs-success-bg-subtle: rgba(52, 211, 153, 0.14);
+  --bs-success-border-subtle: rgba(52, 211, 153, 0.4);
+
+  --bs-danger: #f87171;
+  --bs-danger-rgb: 248, 113, 113;
+  --bs-danger-text-emphasis: #fca5a5;
+  --bs-danger-bg-subtle: rgba(248, 113, 113, 0.14);
+  --bs-danger-border-subtle: rgba(248, 113, 113, 0.42);
+
+  --bs-info: #60a5fa;
+  --bs-info-rgb: 96, 165, 250;
+  --bs-info-text-emphasis: #93c5fd;
+  --bs-info-bg-subtle: rgba(96, 165, 250, 0.14);
+  --bs-info-border-subtle: rgba(96, 165, 250, 0.4);
+
+  --bs-link-color: var(--accent);
+  --bs-link-color-rgb: 59, 130, 246;
+  --bs-link-hover-color: var(--accent-hover);
 }
