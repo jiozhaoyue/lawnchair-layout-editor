@@ -8,16 +8,27 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const BASE = "http://127.0.0.1:8899/";
+const BASE = process.env.LC_AUDIT_BASE || "http://127.0.0.1:8899/";
+const CDP_HTTP = process.env.LC_AUDIT_CDP || "http://127.0.0.1:9222";
 const OUT = process.argv[2] || "/tmp/lc-audit";
 
-const VIEWPORTS = [
+const ALL_VIEWPORTS = [
   { name: "phone", width: 390, height: 844, dsf: 2 },
   { name: "tablet", width: 768, height: 1024, dsf: 2 },
   { name: "desktop", width: 1600, height: 1000, dsf: 1 },
 ];
 
-const LOCALES = ["zh-CN", "en"];
+const ALL_LOCALES = ["zh-CN", "en"];
+
+// 可按环境变量分片运行（无头 Chromium 长跑可能中途退出，分片更稳）：
+//   LC_VP=phone,tablet LC_LOC=zh-CN node audit.mjs out
+const VIEWPORTS = process.env.LC_VP
+  ? ALL_VIEWPORTS.filter((v) => process.env.LC_VP.split(",").includes(v.name))
+  : ALL_VIEWPORTS;
+
+const LOCALES = process.env.LC_LOC
+  ? ALL_LOCALES.filter((l) => process.env.LC_LOC.split(",").includes(l))
+  : ALL_LOCALES;
 
 const SCAN = `(() => {
   const problems = [];
@@ -133,7 +144,17 @@ class Cdp {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function connect() {
-  const res = await fetch("http://127.0.0.1:9222/json/version");
+  let res;
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    try {
+      res = await fetch(`${CDP_HTTP}/json/version`);
+      if (res.ok) break;
+    } catch {
+      res = undefined;
+    }
+    await sleep(500);
+  }
+  if (!res) throw new Error("CDP not reachable");
   const { webSocketDebuggerUrl } = await res.json();
   const ws = new WebSocket(webSocketDebuggerUrl);
   await new Promise((resolve, reject) => {
@@ -267,7 +288,7 @@ async function main() {
     }
   }
 
-  writeFileSync(join(OUT, "report.json"), JSON.stringify(report, null, 2));
+  writeFileSync(join(OUT, process.env.LC_REPORT || "report.json"), JSON.stringify(report, null, 2));
 
   const total = { overflow: 0, beyond: 0, clipped: 0, untranslated: 0 };
   for (const run of report.runs) {

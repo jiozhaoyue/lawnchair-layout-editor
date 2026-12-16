@@ -61,6 +61,17 @@ node tools/visual-audit/check-modal.mjs  "$(pwd)/docs/audit"
 node tools/visual-audit/check-export.mjs "$(pwd)/docs/audit-export"
 ```
 
+Headless Chromium can exit after roughly a minute on long runs. The shard
+wrapper launches one browser per viewport × locale and merges the reports:
+
+```bash
+tools/visual-audit/run-shards.sh /tmp/lc-audit-shards
+# output: 30 runs, totals {"overflow":0,"beyond":0,"clipped":0,"untranslated":0}
+```
+
+`audit.mjs` also honours `LC_AUDIT_BASE`, `LC_AUDIT_CDP`, `LC_VP`, `LC_LOC` and
+`LC_REPORT` for manual sharding.
+
 Each script takes an output directory as its only argument and writes its
 screenshots and a JSON report there. The audit script prints a total block; the
 passing run reported:
