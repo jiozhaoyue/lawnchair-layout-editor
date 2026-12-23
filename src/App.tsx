@@ -39,12 +39,15 @@ import {
   serializeLawnchairDb,
   serializeNovaBackup,
   serializeSamsungXml,
+  transposeLayoutToOrientation,
   unwrapSingleItemFolder,
+  updateFolderOptions,
   validateLayoutFits,
   type ConversionWarning,
   type DockEdge,
   type GridEdge,
   type LauncherLayout,
+  type LawnchairBranch,
   type LayoutItem,
   type NovaFolderStyle,
   type SamsungFolderGrid,
@@ -54,6 +57,10 @@ import {
 import { PROJECT } from "./config/project";
 import { useI18n } from "./i18n/I18nProvider";
 import FileForm from "./components/FileForm";
+import GridforkStudioPanel, {
+  DEFAULT_GRIDFORK_CONFIG,
+  type GridforkConfig,
+} from "./components/GridforkStudioPanel";
 import HelpModal, { type ExportCompletedInfo, type HelpTopic } from "./components/HelpModal";
 import LoadSaveModal from "./components/LoadSaveModal";
 import PagesView from "./components/PagesView";
@@ -264,7 +271,13 @@ const CompatibilityNotesBox: React.FC<{ warnings: ConversionWarning[] }> = ({ wa
 };
 
 const App: React.FC = () => {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const isZh = locale === "zh-CN";
+  const [lawnchairTargetBranch, setLawnchairTargetBranch] =
+    useState<LawnchairBranch>("large-folder");
+  const [gridforkConfig, setGridforkConfig] = useState<GridforkConfig>(DEFAULT_GRIDFORK_CONFIG);
+  const [undoStack, setUndoStack] = useState<LauncherLayout[]>([]);
+  const [redoStack, setRedoStack] = useState<LauncherLayout[]>([]);
   const [rawPrimaryLayout, setRawPrimaryLayout] = useState<LauncherLayout>();
   const [primaryFilename, setPrimaryFilename] = useState<string>("");
   const [primaryBackupTimestamp, setPrimaryBackupTimestamp] = useState<number | undefined>();
@@ -918,13 +931,19 @@ const App: React.FC = () => {
       const db = await openSqlite(original);
       let result: { bytes: Uint8Array; stats: ReturnType<typeof serializeLawnchairDb>["stats"] };
       try {
-        result = serializeLawnchairDb(db, rawPrimaryLayout);
+        result = serializeLawnchairDb(db, rawPrimaryLayout, {
+          targetBranch: lawnchairTargetBranch,
+        });
       } finally {
         db.close();
       }
 
       const fits = validateLayoutFits(rawPrimaryLayout);
-      const filename = rawPrimaryLayout.lawnchairDbFilename ?? primaryFilename ?? "launcher.db";
+      const baseName = rawPrimaryLayout.lawnchairDbFilename ?? primaryFilename ?? "launcher.db";
+      const filename =
+        lawnchairTargetBranch === "stable"
+          ? baseName.replace(/\.db$/i, ".stable.db")
+          : baseName;
       const savedDevPath = await saveOrDownloadBlob(
         new Blob([result.bytes as unknown as BlobPart], { type: "application/octet-stream" }),
         filename,
@@ -963,7 +982,9 @@ const App: React.FC = () => {
       const db = await openSqlite(dbBytes);
       let result: { bytes: Uint8Array; stats: ReturnType<typeof serializeLawnchairDb>["stats"] };
       try {
-        result = serializeLawnchairDb(db, rawPrimaryLayout);
+        result = serializeLawnchairDb(db, rawPrimaryLayout, {
+          targetBranch: lawnchairTargetBranch,
+        });
       } finally {
         db.close();
       }
@@ -994,12 +1015,52 @@ const App: React.FC = () => {
       if (!prev) return prev;
       const next = updater(prev);
       if (next !== prev) {
+        setUndoStack((s) => [...s.slice(-24), prev]);
+        setRedoStack([]);
         setHasUserLoadedPrimary(true);
         setIsDirty(true);
       }
       return next;
     });
   };
+
+  const handleUndo = (): void => {
+    setUndoStack((prevUndo) => {
+      if (prevUndo.length === 0 || !rawPrimaryLayout) return prevUndo;
+      const previous = prevUndo[prevUndo.length - 1];
+      setRedoStack((r) => [...r.slice(-24), rawPrimaryLayout]);
+      setRawPrimaryLayout(previous);
+      setIsDirty(true);
+      return prevUndo.slice(0, -1);
+    });
+  };
+
+  const handleRedo = (): void => {
+    setRedoStack((prevRedo) => {
+      if (prevRedo.length === 0 || !rawPrimaryLayout) return prevRedo;
+      const next = prevRedo[prevRedo.length - 1];
+      setUndoStack((u) => [...u.slice(-24), rawPrimaryLayout]);
+      setRawPrimaryLayout(next);
+      setIsDirty(true);
+      return prevRedo.slice(0, -1);
+    });
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "z") return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      e.preventDefault();
+      if (e.shiftKey) {
+        handleRedo();
+      } else {
+        handleUndo();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
 
   const handleBeginDrag = (
     origin: "primary" | "donor",
@@ -1142,6 +1203,24 @@ const App: React.FC = () => {
 
   const handleUnwrapFolder = (folderId: string): void => {
     markUserEditedPrimary((prev) => unwrapSingleItemFolder(prev, folderId));
+  };
+
+  const handleUpdateFolderOptions = (folderId: string, options: number): void => {
+    markUserEditedPrimary((prev) => updateFolderOptions(prev, folderId, options));
+  };
+
+  const handleTransposeLayout = (rows: number, cols: number, hotseat: number): void => {
+    markUserEditedPrimary((prev) =>
+      transposeLayoutToOrientation(prev, {
+        targetRows: rows,
+        targetCols: cols,
+        targetHotseat: hotseat,
+      }),
+    );
+    showToast(
+      isZh ? `已智能转置为 ${cols}×${rows}（可 Ctrl+Z 撤销）` : `Transposed to ${cols}×${rows} (Ctrl+Z to undo)`,
+      "success",
+    );
   };
 
   const selectLauncherTab = (tab: "samsung" | "nova"): void => {
@@ -1534,6 +1613,43 @@ const App: React.FC = () => {
                           ? t("banners.branchLargeFolder")
                           : t("banners.branchStable")}
                       </span>
+                      <label className="folder-select-group ms-2">
+                        <span>{isZh ? "导出目标:" : "Export target:"}</span>
+                        <select
+                          className="form-select form-select-sm"
+                          value={lawnchairTargetBranch}
+                          onChange={(e) =>
+                            setLawnchairTargetBranch(e.target.value as LawnchairBranch)
+                          }
+                        >
+                          <option value="large-folder">
+                            {isZh ? "Gridfork（保留大文件夹与独立内网）" : "Gridfork (preserve large folders & inner grid)"}
+                          </option>
+                          <option value="stable">
+                            {isZh ? "上游主线稳定版（安全降级 1×1）" : "Upstream main (safe 1×1 downgrade)"}
+                          </option>
+                        </select>
+                      </label>
+                      {undoStack.length > 0 && (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-secondary"
+                          onClick={handleUndo}
+                        >
+                          <i className="fas fa-undo me-1" aria-hidden="true" />
+                          {isZh ? `撤销 (${undoStack.length})` : `Undo (${undoStack.length})`}
+                        </button>
+                      )}
+                      {redoStack.length > 0 && (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-secondary"
+                          onClick={handleRedo}
+                        >
+                          <i className="fas fa-redo me-1" aria-hidden="true" />
+                          {isZh ? "重做" : "Redo"}
+                        </button>
+                      )}
                     </div>
                     <div className="export-buttons-row">
                       <button className="btn btn-primary" type="button" onClick={exportLawnchairDb}>
@@ -1550,6 +1666,13 @@ const App: React.FC = () => {
                         <i className="fas fa-question" aria-hidden="true" />
                       </button>
                     </div>
+                    <GridforkStudioPanel
+                      layout={primaryLayout}
+                      config={gridforkConfig}
+                      onChangeConfig={setGridforkConfig}
+                      onTranspose={handleTransposeLayout}
+                      isZh={isZh}
+                    />
                   </>
                 ) : (
                   <p className="mb-0 text-muted small">{t("lawnchair.noOriginalDb")}</p>
@@ -1661,6 +1784,7 @@ const App: React.FC = () => {
               onRemoveScreen={handleRemoveScreen}
               onRenameFolder={handleRenameFolder}
               onResizeFolder={handleResizeFolder}
+              onUpdateFolderOptions={handleUpdateFolderOptions}
             />
           </section>
 

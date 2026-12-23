@@ -510,6 +510,29 @@ export function resizeFolder(
   };
 }
 
+/** Updates a folder's raw Lawnchair options bitmask (e.g. decoupled inner grid, scroll, cover mode). */
+export function updateFolderOptions(
+  source: LauncherLayout,
+  folderId: string,
+  options: number,
+): LauncherLayout {
+  const next = cloneLayout(source);
+  for (const screen of next.screens) {
+    const folder = screen.items.find((it) => it.id === folderId && it.kind === "folder");
+    if (folder && folder.kind === "folder") {
+      folder.options = options >>> 0;
+      return next;
+    }
+  }
+  const hotFolder = next.hotseat.find((it) => it.id === folderId && it.kind === "folder");
+  if (hotFolder && hotFolder.kind === "folder") {
+    hotFolder.options = options >>> 0;
+    syncHotseatToDockPages(next);
+    return next;
+  }
+  return source;
+}
+
 interface ExtractedItem {
   item: LayoutItem;
   originContainer: "desktop" | "hotseat" | "folder";

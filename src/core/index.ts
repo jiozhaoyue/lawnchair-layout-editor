@@ -16,4 +16,5 @@ export * from "./samsung/samsungCrypto";
 export * from "./samsung/samsungXml";
 export * from "./sql";
 export * from "./transform/convertLayout";
+export * from "./transform/transposeLayout";
 export * from "../../api/_playStoreMetadata.js";

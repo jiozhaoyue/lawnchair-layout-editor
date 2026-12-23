@@ -12,6 +12,7 @@ import {
   type GridEdge,
 } from "../core/editor/layoutOperations";
 import { classifyAppPackage, type AppSourceCategory } from "../core/model/appLabels";
+import { getLargeFolderInnerGrid } from "../core/lawnchair/parser";
 import { useI18n } from "../i18n/I18nProvider";
 import type { EffectiveFolderDisplayConfig } from "../core/model/folderGrids";
 import type {
@@ -99,12 +100,17 @@ const FolderCover: React.FC<{
   children: LayoutItem[];
   spanX: number;
   spanY: number;
+  options?: number;
   fallbackPreviewCols: number;
-}> = ({ children, spanX, spanY, fallbackPreviewCols }) => {
-  const cols = Math.max(1, Math.round(spanX));
-  const rows = Math.max(1, Math.round(spanY));
+}> = ({ children, spanX, spanY, options = 0, fallbackPreviewCols }) => {
+  const tileCells = Math.max(1, Math.round(spanX)) * Math.max(1, Math.round(spanY));
+  const isLarge = tileCells > 1;
+  const inner = isLarge
+    ? getLargeFolderInnerGrid(options, Math.round(spanX), Math.round(spanY))
+    : { cols: Math.max(1, Math.min(3, fallbackPreviewCols)), rows: Math.max(1, Math.min(3, fallbackPreviewCols)) };
+  const cols = inner.cols;
+  const rows = inner.rows;
   const totalCells = cols * rows;
-  const isLarge = totalCells > 1;
   const overflow = children.length > totalCells;
   // 大图标个数：溢出时留最后一格给四宫格
   const bigCount = overflow ? totalCells - 1 : Math.min(children.length, totalCells);
@@ -173,6 +179,8 @@ interface PagesViewProps {
   onRenameFolder?: (folderId: string, newTitle: string) => void;
   /** 拖动文件夹右下角把手改尺寸；由布局层校验边界、重叠与分支支持 */
   onResizeFolder?: (folderId: string, spanX: number, spanY: number) => void;
+  /** 修改文件夹 options 位标志（如独立内部网格、滚动、封面模式） */
+  onUpdateFolderOptions?: (folderId: string, options: number) => void;
 }
 
 function catalogAppToDraggableItem(app: InstalledAppSummary, index: number): LayoutItem {
@@ -404,6 +412,7 @@ const GridAppItem: React.FC<{
             children={item.children}
             spanX={item.placement.spanX}
             spanY={item.placement.spanY}
+            options={item.options}
             fallbackPreviewCols={folderPreviewCols}
           />
           {alreadyPlaced && (
@@ -689,6 +698,7 @@ const PagesView: React.FC<PagesViewProps> = ({
   onRemoveScreen,
   onRenameFolder,
   onResizeFolder,
+  onUpdateFolderOptions,
 }) => {
   const { t } = useI18n();
   const origin: "primary" | "donor" = editable ? "primary" : "donor";
@@ -1326,6 +1336,8 @@ const PagesView: React.FC<PagesViewProps> = ({
           placedPrimaryKeys={placedPrimaryKeys}
           onClose={() => onOpenFolderChange(null)}
           onRename={onRenameFolder}
+          onResizeFolder={onResizeFolder}
+          onUpdateFolderOptions={onUpdateFolderOptions}
           onUnwrapSingle={onUnwrapFolder}
           onBeginPointerDrag={(child, cx, cy, shift, cardBounds) =>
             onBeginDrag(origin, child, cx, cy, shift, {

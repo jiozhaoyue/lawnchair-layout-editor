@@ -73,8 +73,10 @@ import {
   snapToSamsungFolderGrid,
   unwrapSingleItemFolder,
   validateAllowedAppIconUrl,
+  getSqlJs,
   writeAutoFetchPlayPreference,
   writeCachedPlayStoreMetadata,
+  type LauncherLayout,
 } from "./index";
 import { groupConversionWarnings } from "../App";
 import { isIconFullyOutsideRect, resolveDragCursor } from "../components/PointerDragLayer";
@@ -2376,7 +2378,7 @@ describe("gridfork <-> upstream main DB compatibility", () => {
     const stripped = stripForkFolderOptions(encoded);
     expect(stripped).toBe(0x08); // preserves upstream flag, clears all fork bits
 
-    const SQL = await openSqlite();
+    const SQL = await getSqlJs();
     const db = new SQL.Database();
     db.run(`CREATE TABLE favorites (
       _id INTEGER PRIMARY KEY,
@@ -2400,9 +2402,9 @@ describe("gridfork <-> upstream main DB compatibility", () => {
     )`);
 
     const layout: LauncherLayout = {
-      source: "lawnchair",
+      sourceFormat: "nova",
       lawnchairBranch: "large-folder",
-      grid: { rows: 6, cols: 4, hotseat: 4 },
+      grid: { rows: 6, cols: 4, dockCols: 4, defaultScreenRank: 0 },
       screens: [
         {
           id: 0,
@@ -2459,5 +2461,83 @@ describe("gridfork <-> upstream main DB compatibility", () => {
     forkDb.close();
     stableDb.close();
     db.close();
+  });
+
+  it("transposes layouts across orientations without overlap, preserves inner grid options, and audits issues", async () => {
+    const { transposeLayoutToOrientation, auditLayout, updateFolderOptions } = await import(
+      "./index"
+    );
+    const { setLargeFolderInnerGrid, getLargeFolderInnerGrid, FLAG_LARGE_FOLDER } = await import(
+      "./lawnchair/parser"
+    );
+    const encoded = setLargeFolderInnerGrid(FLAG_LARGE_FOLDER | 0x400, 3, 3);
+    const source: LauncherLayout = {
+      sourceFormat: "nova",
+      lawnchairBranch: "large-folder",
+      lawnchairDbFilename: "launcher_10_6_10.db",
+      grid: { rows: 10, cols: 6, dockCols: 10, defaultScreenRank: 0 },
+      screens: [
+        {
+          id: 0,
+          rank: 0,
+          items: [
+            {
+              kind: "folder",
+              id: "f1",
+              title: "Tools",
+              packageName: "",
+              activityName: "",
+              intentUri: "",
+              options: encoded,
+              placement: { container: "desktop", screenId: 0, screenRank: 0, cellX: 0, cellY: 0, spanX: 2, spanY: 2 },
+              children: Array.from({ length: 4 }, (_, i) => ({
+                kind: "app" as const,
+                id: `a${i}`,
+                title: `App ${i}`,
+                packageName: `com.example.app${i}`,
+                activityName: ".Main",
+                intentUri: "",
+                placement: { container: "folder" as const, screenId: 0, screenRank: 0, cellX: 0, cellY: 0, spanX: 1, spanY: 1, rank: i },
+              })),
+            },
+            {
+              kind: "folder",
+              id: "f2",
+              title: "Media",
+              packageName: "",
+              activityName: "",
+              intentUri: "",
+              options: encoded,
+              placement: { container: "desktop", screenId: 0, screenRank: 0, cellX: 2, cellY: 0, spanX: 2, spanY: 2 },
+              children: Array.from({ length: 1 }, (_, i) => ({
+                kind: "app" as const,
+                id: `b${i}`,
+                title: `Media ${i}`,
+                packageName: `com.example.media${i}`,
+                activityName: ".Main",
+                intentUri: "",
+                placement: { container: "folder" as const, screenId: 0, screenRank: 0, cellX: 0, cellY: 0, spanX: 1, spanY: 1, rank: i },
+              })),
+            },
+          ],
+        },
+      ],
+      hotseat: [],
+      warnings: [],
+    };
+
+    const updated = updateFolderOptions(source, "f1", setLargeFolderInnerGrid(encoded, 4, 4));
+    const f1Updated = updated.screens[0].items.find((it) => it.id === "f1");
+    expect(f1Updated?.kind === "folder" && getLargeFolderInnerGrid(f1Updated.options ?? 0, 2, 2)).toEqual({ cols: 4, rows: 4 });
+
+    const transposed = transposeLayoutToOrientation(updated, { targetRows: 6, targetCols: 10, targetHotseat: 10 });
+    expect(transposed.grid.rows).toBe(6);
+    expect(transposed.grid.cols).toBe(10);
+    expect(transposed.lawnchairDbFilename).toBe("launcher_6_10_10.db");
+    const report = auditLayout(transposed);
+    expect(report.ok).toBe(true);
+    expect(report.largeFolders).toBe(2);
+    expect(report.issues.some((i) => i.code === "single-item-folder")).toBe(true);
+    expect(report.issues.some((i) => i.code === "overlap")).toBe(false);
   });
 });

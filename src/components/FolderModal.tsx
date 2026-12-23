@@ -1,5 +1,14 @@
 import React, { useRef } from "react";
 import { isAppItemPlaced } from "../core/editor/layoutOperations";
+import {
+  FLAG_LARGE_FOLDER,
+  FLAG_LARGE_FOLDER_HIDE_SCROLL_BAR,
+  FLAG_LARGE_FOLDER_SCROLL,
+  FLAG_LARGE_FOLDER_SCROLL_HORIZONTAL,
+  LARGE_FOLDER_MAX_INNER_GRID,
+  getLargeFolderInnerGrid,
+  setLargeFolderInnerGrid,
+} from "../core/lawnchair/parser";
 import type { FolderItem, LayoutItem } from "../core/model/types";
 import { useI18n } from "../i18n/I18nProvider";
 import { IconGraphic } from "./IconGraphic";
@@ -18,6 +27,8 @@ interface FolderModalProps {
   onClose: () => void;
   onRename?: (folderId: string, newTitle: string) => void;
   onUnwrapSingle?: (folderId: string) => void;
+  onResizeFolder?: (folderId: string, spanX: number, spanY: number) => void;
+  onUpdateFolderOptions?: (folderId: string, options: number) => void;
   onBeginPointerDrag: (
     item: LayoutItem,
     clientX: number,
@@ -40,10 +51,25 @@ const FolderModal: React.FC<FolderModalProps> = ({
   onClose,
   onRename,
   onUnwrapSingle,
+  onResizeFolder,
+  onUpdateFolderOptions,
   onBeginPointerDrag,
 }) => {
   const cardRef = useRef<HTMLDivElement | null>(null);
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const isZh = locale === "zh-CN";
+  const FLAG_COVER_MODE = 0x10;
+  const rawOptions = folder.options ?? 0;
+  const spanX = Math.max(1, Math.round(folder.placement.spanX || 1));
+  const spanY = Math.max(1, Math.round(folder.placement.spanY || 1));
+  const isLargeTile = spanX * spanY > 1;
+  const innerGrid = getLargeFolderInnerGrid(rawOptions, spanX, spanY);
+  const isScroll = (rawOptions & FLAG_LARGE_FOLDER_SCROLL) !== 0;
+  const isHorizontal = (rawOptions & FLAG_LARGE_FOLDER_SCROLL_HORIZONTAL) !== 0;
+  const hideScrollBar = (rawOptions & FLAG_LARGE_FOLDER_HIDE_SCROLL_BAR) !== 0;
+  const isCoverMode = (rawOptions & FLAG_COVER_MODE) !== 0;
+  const toggleBit = (flag: number, enabled: boolean): number =>
+    enabled ? rawOptions | flag : rawOptions & ~flag;
   const pendingRef = useRef<{
     item: LayoutItem;
     startX: number;
@@ -120,6 +146,143 @@ const FolderModal: React.FC<FolderModalProps> = ({
                 <i className="fas fa-compress-arrows-alt me-1" aria-hidden="true" />
                 {t("folder.unwrapSingle")}
               </button>
+            )}
+          </div>
+        )}
+
+        {!readOnly && (onResizeFolder || onUpdateFolderOptions) && (
+          <div
+            className="px-3 py-2 mb-2 rounded small d-flex flex-column gap-2"
+            style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)" }}
+          >
+            {onResizeFolder && (
+              <div className="d-flex flex-wrap align-items-center gap-2">
+                <span className="text-muted">{isZh ? "占格尺寸:" : "Tile span:"}</span>
+                {([1, 2, 3, 4] as const).map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    className={`btn btn-sm py-0 px-2 ${spanX === s && spanY === s ? "btn-primary" : "btn-outline-secondary"}`}
+                    onClick={() => onResizeFolder(folder.id, s, s)}
+                  >
+                    {s}×{s}
+                  </button>
+                ))}
+                <span className="text-muted ms-auto">
+                  {spanX}×{spanY}
+                </span>
+              </div>
+            )}
+            {onUpdateFolderOptions && isLargeTile && (
+              <>
+                <div className="d-flex flex-wrap align-items-center gap-2">
+                  <span className="text-muted">{isZh ? "内部网格(独立):" : "Inner grid:"}</span>
+                  {(
+                    [
+                      [2, 2],
+                      [3, 3],
+                      [3, 4],
+                      [4, 4],
+                      [4, 5],
+                      [5, 5],
+                    ] as const
+                  ).map(([c, r]) => (
+                    <button
+                      key={`${c}x${r}`}
+                      type="button"
+                      className={`btn btn-sm py-0 px-2 ${innerGrid.cols === c && innerGrid.rows === r ? "btn-info" : "btn-outline-secondary"}`}
+                      onClick={() =>
+                        onUpdateFolderOptions(
+                          folder.id,
+                          setLargeFolderInnerGrid(rawOptions | FLAG_LARGE_FOLDER, c, r),
+                        )
+                      }
+                    >
+                      {c}×{r}
+                    </button>
+                  ))}
+                  <label className="d-inline-flex align-items-center gap-1 ms-auto mb-0">
+                    <input
+                      type="number"
+                      className="form-control form-control-sm py-0 px-1 text-center"
+                      style={{ width: 42 }}
+                      min={1}
+                      max={LARGE_FOLDER_MAX_INNER_GRID}
+                      value={innerGrid.cols}
+                      onChange={(e) =>
+                        onUpdateFolderOptions(
+                          folder.id,
+                          setLargeFolderInnerGrid(rawOptions | FLAG_LARGE_FOLDER, Number(e.target.value) || 1, innerGrid.rows),
+                        )
+                      }
+                    />
+                    ×
+                    <input
+                      type="number"
+                      className="form-control form-control-sm py-0 px-1 text-center"
+                      style={{ width: 42 }}
+                      min={1}
+                      max={LARGE_FOLDER_MAX_INNER_GRID}
+                      value={innerGrid.rows}
+                      onChange={(e) =>
+                        onUpdateFolderOptions(
+                          folder.id,
+                          setLargeFolderInnerGrid(rawOptions | FLAG_LARGE_FOLDER, innerGrid.cols, Number(e.target.value) || 1),
+                        )
+                      }
+                    />
+                  </label>
+                </div>
+                <div className="d-flex flex-wrap align-items-center gap-3">
+                  <label className="export-checkbox mb-0">
+                    <input
+                      type="checkbox"
+                      checked={isScroll}
+                      onChange={(e) =>
+                        onUpdateFolderOptions(folder.id, toggleBit(FLAG_LARGE_FOLDER_SCROLL, e.target.checked))
+                      }
+                    />
+                    {isZh ? "内滚动" : "Scroll inside"}
+                  </label>
+                  {isScroll && (
+                    <>
+                      <label className="export-checkbox mb-0">
+                        <input
+                          type="checkbox"
+                          checked={isHorizontal}
+                          onChange={(e) =>
+                            onUpdateFolderOptions(folder.id, toggleBit(FLAG_LARGE_FOLDER_SCROLL_HORIZONTAL, e.target.checked))
+                          }
+                        />
+                        {isZh ? "横向翻页" : "Horizontal"}
+                      </label>
+                      <label className="export-checkbox mb-0">
+                        <input
+                          type="checkbox"
+                          checked={!hideScrollBar}
+                          onChange={(e) =>
+                            onUpdateFolderOptions(folder.id, toggleBit(FLAG_LARGE_FOLDER_HIDE_SCROLL_BAR, !e.target.checked))
+                          }
+                        />
+                        {isZh ? "滚动条" : "Scrollbar"}
+                      </label>
+                    </>
+                  )}
+                  <label className="export-checkbox mb-0">
+                    <input
+                      type="checkbox"
+                      checked={isCoverMode}
+                      onChange={(e) =>
+                        onUpdateFolderOptions(folder.id, toggleBit(FLAG_COVER_MODE, e.target.checked))
+                      }
+                    />
+                    {isZh ? "封面模式" : "Cover mode"}
+                  </label>
+                  <span className="text-muted ms-auto" style={{ fontSize: "0.7rem" }}>
+                    opt=0x{(rawOptions >>> 0).toString(16)}
+                  </span>
+                </div>
+              </>
             )}
           </div>
         )}
