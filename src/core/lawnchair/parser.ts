@@ -65,6 +65,53 @@ export const FLAG_LARGE_FOLDER_SCROLL = 0x200;
 export const FLAG_LARGE_FOLDER_SCROLL_HORIZONTAL = 0x400;
 export const FLAG_LARGE_FOLDER_HIDE_SCROLL_BAR = 0x800;
 
+/** Decoupled inner grid encoded in options bits [12..15] (cols) and [16..19] (rows). */
+export const LARGE_FOLDER_GRID_COLS_SHIFT = 12;
+export const LARGE_FOLDER_GRID_ROWS_SHIFT = 16;
+export const LARGE_FOLDER_GRID_MASK = 0x0f;
+export const LARGE_FOLDER_MAX_INNER_GRID = 8;
+
+/** All options bits introduced by the gridfork large-folder implementation. */
+export const FORK_FOLDER_OPTIONS_MASK = 0x000fff00;
+
+/** Decode the decoupled inner grid from folder options (defaults 2x2 tile -> 3x3). */
+export function getLargeFolderInnerGrid(
+  options: number,
+  spanX: number,
+  spanY: number,
+): { cols: number; rows: number } {
+  const rawCols = (options >>> LARGE_FOLDER_GRID_COLS_SHIFT) & LARGE_FOLDER_GRID_MASK;
+  const rawRows = (options >>> LARGE_FOLDER_GRID_ROWS_SHIFT) & LARGE_FOLDER_GRID_MASK;
+  const cols =
+    rawCols >= 1 && rawCols <= LARGE_FOLDER_MAX_INNER_GRID
+      ? rawCols
+      : spanX === 2 && spanY === 2
+        ? 3
+        : Math.max(1, spanX);
+  const rows =
+    rawRows >= 1 && rawRows <= LARGE_FOLDER_MAX_INNER_GRID
+      ? rawRows
+      : spanX === 2 && spanY === 2
+        ? 3
+        : Math.max(1, spanY);
+  return { cols, rows };
+}
+
+/** Encode a decoupled inner grid into folder options without modifying other bits. */
+export function setLargeFolderInnerGrid(options: number, cols: number, rows: number): number {
+  const c = Math.max(0, Math.min(LARGE_FOLDER_MAX_INNER_GRID, Math.trunc(cols)));
+  const r = Math.max(0, Math.min(LARGE_FOLDER_MAX_INNER_GRID, Math.trunc(rows)));
+  const clearMask =
+    (LARGE_FOLDER_GRID_MASK << LARGE_FOLDER_GRID_COLS_SHIFT) |
+    (LARGE_FOLDER_GRID_MASK << LARGE_FOLDER_GRID_ROWS_SHIFT);
+  return (options & ~clearMask) | (c << LARGE_FOLDER_GRID_COLS_SHIFT) | (r << LARGE_FOLDER_GRID_ROWS_SHIFT);
+}
+
+/** Strip fork-only large-folder bits so upstream main receives a clean options integer. */
+export function stripForkFolderOptions(options: number): number {
+  return (options >>> 0) & ~FORK_FOLDER_OPTIONS_MASK;
+}
+
 /**
  * 识别库来自 Lawnchair 的哪个分支。
  *

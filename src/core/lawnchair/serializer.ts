@@ -9,7 +9,7 @@
  *  5. 导出后必须 am force-stop + am start 才生效（Lawnchair 会用内存旧数据）。
  */
 import type { SqlDatabase } from "../sql";
-import type { LauncherLayout, LayoutItem } from "../model/types";
+import type { LauncherLayout, LawnchairBranch } from "../model/types";
 import {
   CONTAINER_DESKTOP,
   CONTAINER_HOTSEAT,
@@ -18,6 +18,7 @@ import {
   ITEM_TYPE_APP,
   ITEM_TYPE_FOLDER,
   ITEM_TYPE_WIDGET,
+  stripForkFolderOptions,
 } from "./parser";
 
 /** 设备实测的大文件夹 options 值 */
@@ -53,7 +54,22 @@ function buildIntentUri(packageName: string, activityName: string): string {
  * 把 layout 写回数据库。
  * @param db 已打开的 Lawnchair 数据库（会就地修改）
  */
-export function serializeLawnchairDb(db: SqlDatabase, layout: LauncherLayout): LawnchairExportResult {
+export interface SerializeLawnchairOptions {
+  /**
+   * Export compatibility target:
+   *  - "large-folder" (default): preserves fork spans, scroll flags, and decoupled inner grid bits.
+   *  - "stable": safely downgrades all folders to 1x1 and strips fork-only options bits so upstream main loads cleanly.
+   */
+  targetBranch?: LawnchairBranch;
+}
+
+export function serializeLawnchairDb(
+  db: SqlDatabase,
+  layout: LauncherLayout,
+  options?: SerializeLawnchairOptions,
+): LawnchairExportResult {
+  const targetBranch: LawnchairBranch = options?.targetBranch ?? "large-folder";
+  const downgradeToStable = targetBranch === "stable";
   const stats = { screens: layout.screens.length, folders: 0, apps: 0, hotseat: 0, droppedIds: 0 };
 
   // 1. 清空 favorites（保留表结构与 schema 版本）
@@ -115,8 +131,18 @@ export function serializeLawnchairDb(db: SqlDatabase, layout: LauncherLayout): L
     for (const item of screen.items) {
       if (item.kind === "folder") {
         const folderId = nextId++;
-        const span = Math.max(1, Math.min(5, item.placement.spanX || 2));
-        const spanY = Math.max(1, Math.min(5, item.placement.spanY || span));
+        const rawSpanX = Math.max(1, Math.min(5, item.placement.spanX || 1));
+        const rawSpanY = Math.max(1, Math.min(5, item.placement.spanY || rawSpanX));
+        const span = downgradeToStable ? 1 : rawSpanX;
+        const spanY = downgradeToStable ? 1 : rawSpanY;
+        const baseOptions = item.options ?? 0;
+        const folderOptions = downgradeToStable
+          ? stripForkFolderOptions(baseOptions)
+          : span * spanY > 1
+            ? (baseOptions & FLAG_LARGE_FOLDER) !== 0
+              ? baseOptions
+              : baseOptions | LARGE_FOLDER_OPTIONS
+            : baseOptions;
         writeRow({
           id: folderId,
           title: item.title,
@@ -128,8 +154,7 @@ export function serializeLawnchairDb(db: SqlDatabase, layout: LauncherLayout): L
           spanX: span,
           spanY,
           itemType: ITEM_TYPE_FOLDER,
-          // 只有跨格大文件夹才写 0x500；1×1 普通文件夹保留原有 options（默认 0）
-          options: span * spanY > 1 ? LARGE_FOLDER_OPTIONS : (item.options ?? 0),
+          options: folderOptions,
         });
         stats.folders++;
         // 子项：span=1、cell=0、rank 连续

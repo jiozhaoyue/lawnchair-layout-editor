@@ -63,7 +63,7 @@ const en = {
     autosaved: "Autosaved {when}",
     launcherBranch: "Launcher branch",
     branchStable: "Lawnchair stable",
-    branchLargeFolder: "Lawnchair large-folder (PR #7558)",
+    branchLargeFolder: "Lawnchair GridFork (app.lawnchair.gridfork)",
     branchUnknown: "Unrecognized Lawnchair build",
   },
 

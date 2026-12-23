@@ -2363,3 +2363,101 @@ describe("Similar-project format support", () => {
   });
 });
 
+
+describe("gridfork <-> upstream main DB compatibility", () => {
+  it("preserves decoupled inner grid bits and safely downgrades to upstream stable mode", async () => {
+    const { getLargeFolderInnerGrid, setLargeFolderInnerGrid, stripForkFolderOptions, FLAG_LARGE_FOLDER } =
+      await import("./lawnchair/parser");
+
+    const base = 0x08 | FLAG_LARGE_FOLDER; // manual name + large folder
+    const encoded = setLargeFolderInnerGrid(base, 4, 3);
+    expect(getLargeFolderInnerGrid(encoded, 2, 2)).toEqual({ cols: 4, rows: 3 });
+
+    const stripped = stripForkFolderOptions(encoded);
+    expect(stripped).toBe(0x08); // preserves upstream flag, clears all fork bits
+
+    const SQL = await openSqlite();
+    const db = new SQL.Database();
+    db.run(`CREATE TABLE favorites (
+      _id INTEGER PRIMARY KEY,
+      title TEXT,
+      intent TEXT,
+      container INTEGER,
+      screen INTEGER,
+      cellX INTEGER,
+      cellY INTEGER,
+      spanX INTEGER,
+      spanY INTEGER,
+      itemType INTEGER,
+      appWidgetId INTEGER,
+      appWidgetProvider TEXT,
+      modified INTEGER,
+      restored INTEGER,
+      profileId INTEGER,
+      rank INTEGER,
+      options INTEGER,
+      appWidgetSource INTEGER
+    )`);
+
+    const layout: LauncherLayout = {
+      source: "lawnchair",
+      lawnchairBranch: "large-folder",
+      grid: { rows: 6, cols: 4, hotseat: 4 },
+      screens: [
+        {
+          id: 0,
+          rank: 0,
+          items: [
+            {
+              kind: "folder",
+              id: "lc-1",
+              title: "Tools",
+              packageName: "",
+              activityName: "",
+              intentUri: "",
+              placement: { container: "desktop", screenId: 0, screenRank: 0, cellX: 0, cellY: 0, spanX: 2, spanY: 2 },
+              options: encoded,
+              children: [
+                {
+                  kind: "app",
+                  id: "lc-2",
+                  title: "Settings",
+                  packageName: "com.android.settings",
+                  activityName: ".Settings",
+                  intentUri: "",
+                  placement: { container: "desktop", screenId: 0, screenRank: 0, cellX: 0, cellY: 0, spanX: 1, spanY: 1, rank: 0 },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+      hotseat: [],
+      warnings: [],
+    };
+
+    // Fork export keeps span + inner grid bits
+    const forkOut = serializeLawnchairDb(db, layout, { targetBranch: "large-folder" });
+    const forkDb = new SQL.Database(forkOut.bytes);
+    const forkRow = forkDb.exec("SELECT spanX, spanY, options, modified FROM favorites WHERE itemType=2")[0].values[0];
+    expect(forkRow[0]).toBe(2);
+    expect(forkRow[1]).toBe(2);
+    expect(getLargeFolderInnerGrid(Number(forkRow[2]), 2, 2)).toEqual({ cols: 4, rows: 3 });
+    expect(forkRow[3]).toBe(0);
+
+    // Upstream main fallback export shrinks folder to 1x1 and strips fork bits while keeping 0x08 & children
+    const stableOut = serializeLawnchairDb(db, layout, { targetBranch: "stable" });
+    const stableDb = new SQL.Database(stableOut.bytes);
+    const stableRow = stableDb.exec("SELECT spanX, spanY, options, modified FROM favorites WHERE itemType=2")[0].values[0];
+    expect(stableRow[0]).toBe(1);
+    expect(stableRow[1]).toBe(1);
+    expect(stableRow[2]).toBe(0x08);
+    expect(stableRow[3]).toBe(0);
+    const childCount = stableDb.exec("SELECT COUNT(*) FROM favorites WHERE container > 0")[0].values[0][0];
+    expect(childCount).toBe(1);
+
+    forkDb.close();
+    stableDb.close();
+    db.close();
+  });
+});

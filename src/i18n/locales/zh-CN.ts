@@ -65,7 +65,7 @@ const zhCN = {
     autosaved: "已自动保存 {when}",
     launcherBranch: "Launcher 分支",
     branchStable: "Lawnchair 稳定版",
-    branchLargeFolder: "Lawnchair 大文件夹版（PR #7558）",
+    branchLargeFolder: "Lawnchair GridFork（app.lawnchair.gridfork）",
     branchUnknown: "未识别的 Lawnchair 构建",
   },
 
