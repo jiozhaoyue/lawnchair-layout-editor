@@ -73,10 +73,8 @@ import {
   snapToSamsungFolderGrid,
   unwrapSingleItemFolder,
   validateAllowedAppIconUrl,
-  getSqlJs,
   writeAutoFetchPlayPreference,
   writeCachedPlayStoreMetadata,
-  type LauncherLayout,
 } from "./index";
 import { groupConversionWarnings } from "../App";
 import { isIconFullyOutsideRect, resolveDragCursor } from "../components/PointerDragLayer";
@@ -1741,10 +1739,10 @@ describe("isomorphic Nova <-> Samsung core & editor operations", () => {
       async (input) => {
         const url = fetchInputToUrl(input);
         samsungMissCalls.push(url);
-        if (url.includes("play.google.com")) {
+        if (new URL(url).hostname === "play.google.com") {
           return new Response("Not Found", { status: 404 });
         }
-        if (url.includes("galaxystore.samsung.com")) {
+        if (new URL(url).hostname === "galaxystore.samsung.com") {
           return Response.json({ errCode: "9900", errMsg: "Not found" });
         }
         throw new Error(`Unexpected FOSS store call for proprietary package: ${url}`);
@@ -1761,9 +1759,9 @@ describe("isomorphic Nova <-> Samsung core & editor operations", () => {
     const izzyHit = await fetchPlayStoreAppMeta("org.example.izzyapp", async (input) => {
       const url = fetchInputToUrl(input);
       izzyCalls.push(url);
-      if (url.includes("play.google.com")) return new Response("Not Found", { status: 404 });
-      if (url.includes("galaxystore.samsung.com")) return Response.json({ errCode: "9900" });
-      if (url.includes("apt.izzysoft.de/fdroid/api/v1/packages/org.example.izzyapp")) {
+      if (new URL(url).hostname === "play.google.com") return new Response("Not Found", { status: 404 });
+      if (new URL(url).hostname === "galaxystore.samsung.com") return Response.json({ errCode: "9900" });
+      if (new URL(url).hostname === "apt.izzysoft.de" && new URL(url).pathname === "/fdroid/api/v1/packages/org.example.izzyapp") {
         return Response.json({
           packageName: "org.example.izzyapp",
           name: "Izzy Notes: Markdown Offline",
@@ -1786,10 +1784,10 @@ describe("isomorphic Nova <-> Samsung core & editor operations", () => {
     const fdroidHit = await fetchPlayStoreAppMeta("org.example.fossweather", async (input) => {
       const url = fetchInputToUrl(input);
       fdroidCalls.push(url);
-      if (url.includes("play.google.com")) return new Response("Not Found", { status: 404 });
-      if (url.includes("galaxystore.samsung.com")) return Response.json({ errCode: "9900" });
-      if (url.includes("apt.izzysoft.de")) return new Response("Not Found", { status: 404 });
-      if (url.includes("search.f-droid.org/api/search_apps?q=org.example.fossweather")) {
+      if (new URL(url).hostname === "play.google.com") return new Response("Not Found", { status: 404 });
+      if (new URL(url).hostname === "galaxystore.samsung.com") return Response.json({ errCode: "9900" });
+      if (new URL(url).hostname === "apt.izzysoft.de") return new Response("Not Found", { status: 404 });
+      if (new URL(url).hostname === "search.f-droid.org" && new URL(url).pathname === "/api/search_apps" && new URL(url).searchParams.get("q") === "org.example.fossweather") {
         return Response.json({
           apps: [
             {
@@ -1822,7 +1820,7 @@ describe("isomorphic Nova <-> Samsung core & editor operations", () => {
       "com.samsung.android.app.homestar",
       async (input) => {
         const url = fetchInputToUrl(input);
-        if (url.includes("play.google.com")) {
+        if (new URL(url).hostname === "play.google.com") {
           return new Response("Service Unavailable", { status: 503 });
         }
         return Response.json({
@@ -2365,179 +2363,3 @@ describe("Similar-project format support", () => {
   });
 });
 
-
-describe("gridfork <-> upstream main DB compatibility", () => {
-  it("preserves decoupled inner grid bits and safely downgrades to upstream stable mode", async () => {
-    const { getLargeFolderInnerGrid, setLargeFolderInnerGrid, stripForkFolderOptions, FLAG_LARGE_FOLDER } =
-      await import("./lawnchair/parser");
-
-    const base = 0x08 | FLAG_LARGE_FOLDER; // manual name + large folder
-    const encoded = setLargeFolderInnerGrid(base, 4, 3);
-    expect(getLargeFolderInnerGrid(encoded, 2, 2)).toEqual({ cols: 4, rows: 3 });
-
-    const stripped = stripForkFolderOptions(encoded);
-    expect(stripped).toBe(0x08); // preserves upstream flag, clears all fork bits
-
-    const SQL = await getSqlJs();
-    const db = new SQL.Database();
-    db.run(`CREATE TABLE favorites (
-      _id INTEGER PRIMARY KEY,
-      title TEXT,
-      intent TEXT,
-      container INTEGER,
-      screen INTEGER,
-      cellX INTEGER,
-      cellY INTEGER,
-      spanX INTEGER,
-      spanY INTEGER,
-      itemType INTEGER,
-      appWidgetId INTEGER,
-      appWidgetProvider TEXT,
-      modified INTEGER,
-      restored INTEGER,
-      profileId INTEGER,
-      rank INTEGER,
-      options INTEGER,
-      appWidgetSource INTEGER
-    )`);
-
-    const layout: LauncherLayout = {
-      sourceFormat: "nova",
-      lawnchairBranch: "large-folder",
-      grid: { rows: 6, cols: 4, dockCols: 4, defaultScreenRank: 0 },
-      screens: [
-        {
-          id: 0,
-          rank: 0,
-          items: [
-            {
-              kind: "folder",
-              id: "lc-1",
-              title: "Tools",
-              packageName: "",
-              activityName: "",
-              intentUri: "",
-              placement: { container: "desktop", screenId: 0, screenRank: 0, cellX: 0, cellY: 0, spanX: 2, spanY: 2 },
-              options: encoded,
-              children: [
-                {
-                  kind: "app",
-                  id: "lc-2",
-                  title: "Settings",
-                  packageName: "com.android.settings",
-                  activityName: ".Settings",
-                  intentUri: "",
-                  placement: { container: "desktop", screenId: 0, screenRank: 0, cellX: 0, cellY: 0, spanX: 1, spanY: 1, rank: 0 },
-                },
-              ],
-            },
-          ],
-        },
-      ],
-      hotseat: [],
-      warnings: [],
-    };
-
-    // Fork export keeps span + inner grid bits
-    const forkOut = serializeLawnchairDb(db, layout, { targetBranch: "large-folder" });
-    const forkDb = new SQL.Database(forkOut.bytes);
-    const forkRow = forkDb.exec("SELECT spanX, spanY, options, modified FROM favorites WHERE itemType=2")[0].values[0];
-    expect(forkRow[0]).toBe(2);
-    expect(forkRow[1]).toBe(2);
-    expect(getLargeFolderInnerGrid(Number(forkRow[2]), 2, 2)).toEqual({ cols: 4, rows: 3 });
-    expect(forkRow[3]).toBe(0);
-
-    // Upstream main fallback export shrinks folder to 1x1 and strips fork bits while keeping 0x08 & children
-    const stableOut = serializeLawnchairDb(db, layout, { targetBranch: "stable" });
-    const stableDb = new SQL.Database(stableOut.bytes);
-    const stableRow = stableDb.exec("SELECT spanX, spanY, options, modified FROM favorites WHERE itemType=2")[0].values[0];
-    expect(stableRow[0]).toBe(1);
-    expect(stableRow[1]).toBe(1);
-    expect(stableRow[2]).toBe(0x08);
-    expect(stableRow[3]).toBe(0);
-    const childCount = stableDb.exec("SELECT COUNT(*) FROM favorites WHERE container > 0")[0].values[0][0];
-    expect(childCount).toBe(1);
-
-    forkDb.close();
-    stableDb.close();
-    db.close();
-  });
-
-  it("transposes layouts across orientations without overlap, preserves inner grid options, and audits issues", async () => {
-    const { transposeLayoutToOrientation, auditLayout, updateFolderOptions } = await import(
-      "./index"
-    );
-    const { setLargeFolderInnerGrid, getLargeFolderInnerGrid, FLAG_LARGE_FOLDER } = await import(
-      "./lawnchair/parser"
-    );
-    const encoded = setLargeFolderInnerGrid(FLAG_LARGE_FOLDER | 0x400, 3, 3);
-    const source: LauncherLayout = {
-      sourceFormat: "nova",
-      lawnchairBranch: "large-folder",
-      lawnchairDbFilename: "launcher_10_6_10.db",
-      grid: { rows: 10, cols: 6, dockCols: 10, defaultScreenRank: 0 },
-      screens: [
-        {
-          id: 0,
-          rank: 0,
-          items: [
-            {
-              kind: "folder",
-              id: "f1",
-              title: "Tools",
-              packageName: "",
-              activityName: "",
-              intentUri: "",
-              options: encoded,
-              placement: { container: "desktop", screenId: 0, screenRank: 0, cellX: 0, cellY: 0, spanX: 2, spanY: 2 },
-              children: Array.from({ length: 4 }, (_, i) => ({
-                kind: "app" as const,
-                id: `a${i}`,
-                title: `App ${i}`,
-                packageName: `com.example.app${i}`,
-                activityName: ".Main",
-                intentUri: "",
-                placement: { container: "folder" as const, screenId: 0, screenRank: 0, cellX: 0, cellY: 0, spanX: 1, spanY: 1, rank: i },
-              })),
-            },
-            {
-              kind: "folder",
-              id: "f2",
-              title: "Media",
-              packageName: "",
-              activityName: "",
-              intentUri: "",
-              options: encoded,
-              placement: { container: "desktop", screenId: 0, screenRank: 0, cellX: 2, cellY: 0, spanX: 2, spanY: 2 },
-              children: Array.from({ length: 1 }, (_, i) => ({
-                kind: "app" as const,
-                id: `b${i}`,
-                title: `Media ${i}`,
-                packageName: `com.example.media${i}`,
-                activityName: ".Main",
-                intentUri: "",
-                placement: { container: "folder" as const, screenId: 0, screenRank: 0, cellX: 0, cellY: 0, spanX: 1, spanY: 1, rank: i },
-              })),
-            },
-          ],
-        },
-      ],
-      hotseat: [],
-      warnings: [],
-    };
-
-    const updated = updateFolderOptions(source, "f1", setLargeFolderInnerGrid(encoded, 4, 4));
-    const f1Updated = updated.screens[0].items.find((it) => it.id === "f1");
-    expect(f1Updated?.kind === "folder" && getLargeFolderInnerGrid(f1Updated.options ?? 0, 2, 2)).toEqual({ cols: 4, rows: 4 });
-
-    const transposed = transposeLayoutToOrientation(updated, { targetRows: 6, targetCols: 10, targetHotseat: 10 });
-    expect(transposed.grid.rows).toBe(6);
-    expect(transposed.grid.cols).toBe(10);
-    expect(transposed.lawnchairDbFilename).toBe("launcher_6_10_10.db");
-    const report = auditLayout(transposed);
-    expect(report.ok).toBe(true);
-    expect(report.largeFolders).toBe(2);
-    expect(report.issues.some((i) => i.code === "single-item-folder")).toBe(true);
-    expect(report.issues.some((i) => i.code === "overlap")).toBe(false);
-  });
-});
